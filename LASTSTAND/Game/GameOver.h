@@ -14,7 +14,20 @@ public:
         return m_isRetry;
     }
 
+    // スコア設定
+    void SetScore(int score)
+    {
+        m_score = score;
+    }
+
 private:
     SpriteRender m_spriteRender;
     bool m_isRetry = false;
+
+    //スコア
+    int m_score = 0;
+    FontRender m_scoreFontRender;
+
+    // スコア背景
+    SpriteRender m_scoreBackRender;
 };

@@ -45,6 +45,11 @@ private:
     //Bossの出現管理
     bool m_isBossSpawned = false;
 
+    // スコア
+    int m_score = 0;
+    FontRender m_scoreFontRender;
+    SpriteRender m_scoreBackRender;
+
     ModelRender m_modelRender;
     Vector3 m_pos;
 };

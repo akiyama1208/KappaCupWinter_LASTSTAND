@@ -79,6 +79,34 @@ bool Game::Start()
     // 当たり判定を表示
     PhysicsWorld::GetInstance()->EnableDrawDebugWireFrame();
 
+    // スコア初期化
+    m_score = 0;
+
+    // スコア表示位置
+    m_scoreFontRender.SetPosition(
+        Vector3(500.0f, 480.0f, 0.0f)
+    );
+
+    m_scoreFontRender.SetText(L"SCORE : 000000");
+    
+    // スコア背景
+    m_scoreBackRender.Init(
+        "Assets/sprite/white.dds",
+        330.0f, 
+        55.0f   
+    );
+
+    m_scoreBackRender.SetPivot(Vector2(0.0f, 0.5f));
+
+    m_scoreBackRender.SetPosition(
+        Vector3(500.0f, 470.0f, 0.0f)
+    );
+
+    // 背景を半透明の黒にする
+    m_scoreBackRender.SetMulColor(
+        Vector4(0.0f, 0.0f, 0.0f, 0.7f)
+    );
+    
     // 命中SEを読み込む
     g_soundEngine->ResistWaveFileBank(
         3, "Assets/sound/hit.wav");
@@ -157,7 +185,13 @@ void Game::Update()
     {
         m_gameCamera->SetCameraActive(false);
         ShowCursor(TRUE);
+
+        // ゲームオーバー画面を生成
         m_gameOver = NewGO<GameOver>(0, "gameOver");
+
+        // 最終スコア
+        m_gameOver->SetScore(m_score);
+
         return;
     }
 
@@ -166,6 +200,7 @@ void Game::Update()
     {
         if (FindGO<Enemy>("enemy") == nullptr)
         {
+            m_score += 100;
             m_enemy = nullptr;
         }
     }
@@ -186,6 +221,7 @@ void Game::Update()
     {
         if (FindGO<Enemy2>("enemy2") == nullptr)
         {
+            m_score += 200;
             m_enemy2 = nullptr;
         }
     }
@@ -208,6 +244,7 @@ void Game::Update()
     {
         if (FindGO<Enemy3>("enemy3") == nullptr)
         {
+            m_score += 300;
             m_enemy3 = nullptr;
         }
     }
@@ -229,6 +266,7 @@ void Game::Update()
     {
         if (FindGO<Boss>("boss") == nullptr)
         {
+            m_score += 1000;
             m_boss = nullptr;
         }
     }
@@ -238,11 +276,36 @@ void Game::Update()
     {
         m_gameCamera->SetCameraActive(false);
         ShowCursor(TRUE);
+
+        // ゲームクリア画面を生成
         m_gameClear = NewGO<GameClear>(0, "gameClear");
+
+        m_gameClear->SetScore(m_score);
+
         return;
     }
+
+    // スコア背景を更新
+    m_scoreBackRender.Update();
+
+    // スコア表示を更新
+    wchar_t scoreText[64];
+
+    swprintf_s(
+        scoreText,
+        64,
+        L"SCORE : %06d",
+        m_score
+    );
+
+    m_scoreFontRender.SetText(scoreText);
 }
 
 void Game::Render(RenderContext& rc)
 {
+    // スコア背景
+    m_scoreBackRender.Draw(rc);
+
+    // スコア
+    m_scoreFontRender.Draw(rc);
 }
