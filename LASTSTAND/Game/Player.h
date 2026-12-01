@@ -20,7 +20,7 @@ public:
 	//ステート処理
 	void ManageState();
 	//アニメーションの管理
-	void PlayAnimation();
+	/*void PlayAnimation();*/
 	// 射撃処理
 	void Shoot();
 	// ダメージ処理
@@ -53,20 +53,21 @@ public:
 
 	//メンバ変数
 	ModelRender m_modelRender;
+	ModelRender m_gunModelRender;     	// 銃のモデル
 	FontRender m_ammoFontRender;
 	FontRender m_reloadFontRender;
 	// HPバー表示
 	SpriteRender m_hpBarBackRender;
 	SpriteRender m_hpBarRender;
 	Vector3 position;
-	enum EnAnimationClip
+	/*enum EnAnimationClip
 	{
 		enAnimationClip_Idle,
 		enAnimationClip_Run,
 		enAnimationClip_Jump,
 		enAnimationClip_Num,
 	};
-	AnimationClip animationClips[enAnimationClip_Num];
+	AnimationClip animationClips[enAnimationClip_Num];*/
 	CharacterController characterController;
 	Vector3 moveSpeed;
 	Quaternion rotation;

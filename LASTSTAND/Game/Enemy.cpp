@@ -5,14 +5,14 @@
 
 bool Enemy::Start()
 {
-    m_position = Vector3(-3000.0f, 0.0f, 5000.0f);
+    m_position = Vector3(1000.0f,0.0f,0.0f);
     m_moveSpeed = Vector3(0.0f, 0.0f, 0.0f);
 
     // プレイヤーを取得
     m_player = FindGO<Player>("player");
 
     // 敵モデルを読み込む
-    m_modelRender.Init("Assets/modelData/enemy/enemy.tkm");
+    m_modelRender.Init("Assets/modelData/robot_start_TKM/robot_start.tkm");
     m_modelRender.SetPosition(m_position);
     m_modelRender.Update();
 

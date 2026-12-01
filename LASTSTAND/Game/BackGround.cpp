@@ -3,7 +3,7 @@
 
 bool BackGround::Start()
 {
-    m_modelRender.Init("Assets/modelData/stage/stage.tkm");
+    m_modelRender.Init("Assets/modelData/stage/LastStand.tkm");
     m_modelRender.Update();
 
     physicsStaticObject.CreateFromModel(

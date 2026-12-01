@@ -25,7 +25,7 @@ bool Enemy3::Start()
     m_hpBarRender.SetMulColor(Vector4(0.0f, 1.0f, 0.0f, 1.0f));
 
     // 初期位置
-    m_position = Vector3(-1500.0f, 0.0f,7500.0f);
+    m_position = Vector3(1000.0f, 0.0f,0.0f);
     m_moveSpeed = Vector3(0.0f, 0.0f, 0.0f);
 
     // 通常移動速度
@@ -35,7 +35,7 @@ bool Enemy3::Start()
     m_player = FindGO<Player>("player");
 
     // モデル
-    m_modelRender.Init("Assets/modelData/enemy/enemy.tkm");
+    m_modelRender.Init("Assets/modelData/piston_mech_bruiser_TKM/piston_mech_bruiser.tkm");
     m_modelRender.SetPosition(m_position);
     m_modelRender.Update();
 

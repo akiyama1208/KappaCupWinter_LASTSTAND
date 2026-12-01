@@ -13,14 +13,14 @@
 Player::Player()
 {
 	//アニメーションクリップをロードする
-	animationClips[enAnimationClip_Idle].Load("Assets/animData/idle.tka");
+	/*animationClips[enAnimationClip_Idle].Load("Assets/animData/idle.tka");
 	animationClips[enAnimationClip_Idle].SetLoopFlag(true);
 	animationClips[enAnimationClip_Run].Load("Assets/animData/run.tka");
 	animationClips[enAnimationClip_Run].SetLoopFlag(true);
 	animationClips[enAnimationClip_Jump].Load("Assets/animData/jump.tka");
-	animationClips[enAnimationClip_Jump].SetLoopFlag(false);
+	animationClips[enAnimationClip_Jump].SetLoopFlag(false);*/
 	//ユニティちゃんのモデルを読み込む
-	m_modelRender.Init("Assets/modelData/unityChan.tkm", animationClips, enAnimationClip_Num, enModelUpAxisY);
+	m_modelRender.Init("Assets/modelData/navy_soldier_tkm/norml.tkm");//, animationClips, enAnimationClip_Num, enModelUpAxisY);
 	// 初期位置
 	position = Vector3(0.0f, 0.0f, 0.0f);
 	//キャラコンを初期化する
@@ -42,6 +42,9 @@ Player::Player()
 	m_hpBarRender.SetPosition(Vector3(-900.0f, 480.0f, 0.0f));
 	// HPバーを緑色にする
 	m_hpBarRender.SetMulColor(Vector4(0.0f, 1.0f, 0.0f, 1.0f));
+
+	// 銃のモデルを読み込む
+	m_gunModelRender.Init("Assets/modelData/gun/ARGun.tkm");
 }
 
 bool Player::Start()
@@ -115,7 +118,7 @@ void Player::Update()
 	//ステート管理
 	ManageState();
 	//アニメーションの再生
-	PlayAnimation();
+	/*PlayAnimation();*/
 	// 弾数表示を更新
 	wchar_t ammoText[64];
 	swprintf_s(
@@ -161,6 +164,15 @@ void Player::Update()
 	// HPバーを更新
 	m_hpBarBackRender.Update();
 	m_hpBarRender.Update();
+
+	// 銃の位置をプレイヤーに合わせる
+	Vector3 gunPosition = position;
+	gunPosition.x += 20.0f;
+	gunPosition.y += 100.0f;
+
+	m_gunModelRender.SetPosition(gunPosition);
+	m_gunModelRender.SetRotation(rotation);
+	m_gunModelRender.Update();
 
 	//絵描きさんの更新処理
 	m_modelRender.Update();
@@ -265,21 +277,21 @@ void Player::ManageState()
 	}
 }
 
-void Player::PlayAnimation()
-{
-	switch (playerState)
-	{
-	case 0:
-		m_modelRender.PlayAnimation(enAnimationClip_Idle);
-		break;
-	case 1:
-		m_modelRender.PlayAnimation(enAnimationClip_Jump);
-		break;
-	case 2:
-		m_modelRender.PlayAnimation(enAnimationClip_Run);
-		break;
-	}
-}
+//void Player::PlayAnimation()
+//{
+//	switch (playerState)
+//	{
+//	case 0:
+//		m_modelRender.PlayAnimation(enAnimationClip_Idle);
+//		break;
+//	case 1:
+//		m_modelRender.PlayAnimation(enAnimationClip_Jump);
+//		break;
+//	case 2:
+//		m_modelRender.PlayAnimation(enAnimationClip_Run);
+//		break;
+//	}
+//}
 
 void Player::Shoot()
 {
@@ -601,6 +613,9 @@ void Player::TakeDamage(int damage)
 void Player::Render(RenderContext& rc)
 {
 	m_modelRender.Draw(rc);
+
+	// 銃を描画
+	m_gunModelRender.Draw(rc);
 
 	// 弾数を描画
 	m_ammoFontRender.Draw(rc);

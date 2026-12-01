@@ -31,7 +31,7 @@ bool Enemy2::Start()
     m_hpBarRender.SetMulColor(Vector4(0.0f, 1.0f, 0.0f, 1.0f));
 
     // 初期位置
-    m_position = Vector3(-4000.0f, 0.0f, 500.0f);
+    m_position = Vector3(1000.0f, 0.0f, 0.0f);
     m_moveSpeed = Vector3(0.0f, 0.0f, 0.0f);
 
     // プレイヤーを取得
@@ -41,7 +41,7 @@ bool Enemy2::Start()
     m_enemyBulletPool = FindGO<EnemyBulletPool>("enemyBulletPool");
 
     // モデルを読み込む
-    m_modelRender.Init("Assets/modelData/enemy2/enemy2.tkm");
+    m_modelRender.Init("Assets/modelData/MilitaryDrone_TKM/MilitaryDrone.tkm");
     m_modelRender.SetPosition(m_position);
     m_modelRender.Update();
 
