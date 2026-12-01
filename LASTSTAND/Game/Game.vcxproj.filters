@@ -4,6 +4,54 @@
     <Filter Include="system">
       <UniqueIdentifier>{22dd8095-74f9-46df-81a1-36675a040b1f}</UniqueIdentifier>
     </Filter>
+    <Filter Include="system\BackGround">
+      <UniqueIdentifier>{3c01b3f7-2edb-42b9-8484-981bcc546863}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="system\Game">
+      <UniqueIdentifier>{6d24a71d-6919-4015-a91f-00046209bc93}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="system\Player">
+      <UniqueIdentifier>{b9c11719-3b78-400c-9353-c7a865d478ad}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="system\GameCamera">
+      <UniqueIdentifier>{f01043c8-a847-4a28-8681-40d412eeb5e4}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="system\Enemy">
+      <UniqueIdentifier>{ebde239b-4c62-4c7b-ab4d-2e1b669e0bfa}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="system\Bullet">
+      <UniqueIdentifier>{d792666a-da0b-4d17-8a37-7ce8ccedcca5}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="system\GameOver">
+      <UniqueIdentifier>{e9e4e502-59b5-49db-b13c-7fc5d3c4c284}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="system\Enemy2">
+      <UniqueIdentifier>{05c70428-6b7a-4dfa-93e5-792236a5f298}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="system\EnemyBullet">
+      <UniqueIdentifier>{9194a990-f71b-4105-a725-86b0b6eccabd}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="system\EnemyBulletPool">
+      <UniqueIdentifier>{9cf9afdc-5e8e-41ac-863e-e1ec51b023f9}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="system\Title">
+      <UniqueIdentifier>{e77c8410-2c70-4495-8e98-9966528fb340}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="system\GameClear">
+      <UniqueIdentifier>{8fa0f025-4d00-4afe-9141-7b8d0ccbb495}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="system\Aim">
+      <UniqueIdentifier>{fe7b4f42-cb05-48d5-a4f6-b11cb2f3b48c}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="system\HowToPlay">
+      <UniqueIdentifier>{a260a447-8f3b-4ffa-b382-6f0171b8aeb6}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="system\Enemy3">
+      <UniqueIdentifier>{69646b0a-aa2b-4574-be1a-db72f4942477}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="system\Boss">
+      <UniqueIdentifier>{7c5a2e7a-3cf5-4894-8245-2437655fd2bc}</UniqueIdentifier>
+    </Filter>
   </ItemGroup>
   <ItemGroup>
     <ClCompile Include="stdafx.cpp" />
@@ -11,13 +59,107 @@
     <ClCompile Include="system\system.cpp">
       <Filter>system</Filter>
     </ClCompile>
-    <ClCompile Include="Game.cpp" />
+    <ClCompile Include="BackGround.cpp">
+      <Filter>system\BackGround</Filter>
+    </ClCompile>
+    <ClCompile Include="Game.cpp">
+      <Filter>system\Game</Filter>
+    </ClCompile>
+    <ClCompile Include="Player.cpp">
+      <Filter>system\Player</Filter>
+    </ClCompile>
+    <ClCompile Include="GameCamera.cpp">
+      <Filter>system\GameCamera</Filter>
+    </ClCompile>
+    <ClCompile Include="Enemy.cpp">
+      <Filter>system\Enemy</Filter>
+    </ClCompile>
+    <ClCompile Include="Bullet.cpp">
+      <Filter>system\Bullet</Filter>
+    </ClCompile>
+    <ClCompile Include="GameOver.cpp">
+      <Filter>system\GameOver</Filter>
+    </ClCompile>
+    <ClCompile Include="Enemy2.cpp">
+      <Filter>system\Enemy2</Filter>
+    </ClCompile>
+    <ClCompile Include="EnemyBullet.cpp">
+      <Filter>system\EnemyBullet</Filter>
+    </ClCompile>
+    <ClCompile Include="EnemyBulletPool.cpp">
+      <Filter>system\EnemyBulletPool</Filter>
+    </ClCompile>
+    <ClCompile Include="Title.cpp">
+      <Filter>system\Title</Filter>
+    </ClCompile>
+    <ClCompile Include="GameClear.cpp">
+      <Filter>system\GameClear</Filter>
+    </ClCompile>
+    <ClCompile Include="Aim.cpp">
+      <Filter>system\Aim</Filter>
+    </ClCompile>
+    <ClCompile Include="HowToPlay.cpp">
+      <Filter>system\HowToPlay</Filter>
+    </ClCompile>
+    <ClCompile Include="Enemy3.cpp">
+      <Filter>system\Enemy3</Filter>
+    </ClCompile>
+    <ClCompile Include="Boss.cpp">
+      <Filter>system\Boss</Filter>
+    </ClCompile>
   </ItemGroup>
   <ItemGroup>
     <ClInclude Include="stdafx.h" />
     <ClInclude Include="system\system.h">
       <Filter>system</Filter>
     </ClInclude>
-    <ClInclude Include="Game.h" />
+    <ClInclude Include="BackGround.h">
+      <Filter>system\BackGround</Filter>
+    </ClInclude>
+    <ClInclude Include="Game.h">
+      <Filter>system\Game</Filter>
+    </ClInclude>
+    <ClInclude Include="Player.h">
+      <Filter>system\Player</Filter>
+    </ClInclude>
+    <ClInclude Include="GameCamera.h">
+      <Filter>system\GameCamera</Filter>
+    </ClInclude>
+    <ClInclude Include="Enemy.h">
+      <Filter>system\Enemy</Filter>
+    </ClInclude>
+    <ClInclude Include="Bullet.h">
+      <Filter>system\Bullet</Filter>
+    </ClInclude>
+    <ClInclude Include="GameOver.h">
+      <Filter>system\GameOver</Filter>
+    </ClInclude>
+    <ClInclude Include="Enemy2.h">
+      <Filter>system\Enemy2</Filter>
+    </ClInclude>
+    <ClInclude Include="EnemyBullet.h">
+      <Filter>system\EnemyBullet</Filter>
+    </ClInclude>
+    <ClInclude Include="EnemyBulletPool.h">
+      <Filter>system\EnemyBulletPool</Filter>
+    </ClInclude>
+    <ClInclude Include="Title.h">
+      <Filter>system\Title</Filter>
+    </ClInclude>
+    <ClInclude Include="GameClear.h">
+      <Filter>system\GameClear</Filter>
+    </ClInclude>
+    <ClInclude Include="Aim.h">
+      <Filter>system\Aim</Filter>
+    </ClInclude>
+    <ClInclude Include="HowToPlay.h">
+      <Filter>system\HowToPlay</Filter>
+    </ClInclude>
+    <ClInclude Include="Enemy3.h">
+      <Filter>system\Enemy3</Filter>
+    </ClInclude>
+    <ClInclude Include="Boss.h">
+      <Filter>system\Boss</Filter>
+    </ClInclude>
   </ItemGroup>
 </Project>
