@@ -18,7 +18,7 @@ GameCamera::~GameCamera()
 bool GameCamera::Start()
 {
 	// 注視点から視点までのベクトルを設定
-	m_toCameraPos.Set(0.0f, 125.0f, -250.0f);
+	m_toCameraPos.Set(-250.0f, 125.0f, 75.0f);
 
 	// プレイヤーのインスタンスを探す
 	m_player = FindGO<Player>("player");
@@ -74,7 +74,6 @@ void GameCamera::Update()
 		return;
 	}
 
-	// カメラを更新
 	// 注視点を計算する
 	Vector3 target = m_player->position;
 
@@ -117,7 +116,7 @@ void GameCamera::Update()
 
 		// Y軸周りの回転
 		Quaternion qRot;
-		qRot.SetRotationDeg(Vector3::AxisY, 1.35f * x);
+		qRot.SetRotationDeg(Vector3::AxisY, 1.0f * x);
 		qRot.Apply(m_toCameraPos);
 
 		// X軸周りの回転

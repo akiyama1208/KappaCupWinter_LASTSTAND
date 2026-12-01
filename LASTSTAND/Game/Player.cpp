@@ -15,7 +15,7 @@ Player::Player()
 	//モデルを読み込む
 	m_modelRender.Init("Assets/modelData/navy_soldier_tkm/norml.tkm");
 	// 初期位置
-	position = Vector3(0.0f, 0.0f, 0.0f);
+	position = Vector3(150.0f, 0.0f, 0.0f);
 	//キャラコンを初期化する
 	characterController.Init(40.0f, 75.0f, position);
 	// 弾数表示の位置
@@ -232,12 +232,35 @@ void Player::Move()
 
 void Player::Rotation()
 {
-	//xかzの移動速度があったら(スティックの入力があったら)
-	if (fabsf(moveSpeed.x) >= 0.001f || fabsf(moveSpeed.z) >= 0.001f)
+	if (m_isAiming && m_gameCamera != nullptr)
 	{
-		//キャラクターの方向を変える
+		// エイム中はカメラの水平方向を向く
+		Vector3 direction = m_gameCamera->GetCameraDirection();
+		direction.y = 0.0f;
+		direction.Normalize();
+
+		rotation.SetRotationYFromDirectionXZ(direction);
+
+		// モデルの向きを-90度補正
+		Quaternion correction;
+		correction.SetRotationDeg(Vector3::AxisY, -90.0f);
+
+		rotation = rotation * correction;
+
+		m_modelRender.SetRotation(rotation);
+	}
+	else if (fabsf(moveSpeed.x) >= 0.001f ||
+		fabsf(moveSpeed.z) >= 0.001f)
+	{
+		// 通常時は移動方向を向く
 		rotation.SetRotationYFromDirectionXZ(moveSpeed);
-		//絵描きさんに回転を教える
+
+		// モデルの向きを-90度補正
+		Quaternion correction;
+		correction.SetRotationDeg(Vector3::AxisY, -90.0f);
+
+		rotation = rotation * correction;
+
 		m_modelRender.SetRotation(rotation);
 	}
 }
@@ -270,8 +293,6 @@ void Player::ManageState()
 
 void Player::Shoot()
 {
-	printf("Shoot Called\n");
-
 	// リロード中は射撃できない
 	if (m_isReloading)
 	{
@@ -304,12 +325,24 @@ void Player::Shoot()
 	// 弾数を1発消費
 	m_ammo--;
 
-	// プレイヤーが向いている方向を取得
-	Vector3 direction = Vector3::AxisZ;
-	rotation.Apply(direction);
+	// 弾の発射方向を取得
+	Vector3 direction;
 
-	// 水平方向に発射する
-	direction.y = 0.0f;
+	if (m_isAiming && m_gameCamera != nullptr)
+	{
+		// エイム中はカメラの正面方向に発射
+		direction = m_gameCamera->GetCameraDirection();
+	}
+	else
+	{
+		// 通常時はプレイヤーの向いている方向に発射
+		direction = Vector3::AxisZ;
+		rotation.Apply(direction);
+
+		// 通常時は水平に発射
+		direction.y = 0.0f;
+	}
+
 	direction.Normalize();
 
 	// 弾の発射位置を設定
@@ -317,11 +350,22 @@ void Player::Shoot()
 	bulletPosition.y += 60.0f;
 	bulletPosition += direction * 100.0f;
 
-	// 弾を生成
-	Bullet* bullet = NewGO<Bullet>(0, "bullet");
+	// 弾プールから未使用の弾を探す
+	for (int i = 0; i < BULLET_POOL_SIZE; i++)
+	{
+		if (!m_bulletPool[i]->IsActive())
+		{
+			// 弾を発射
+			m_bulletPool[i]->Activate(
+				bulletPosition,
+				direction,
+				bulletPosition,
+				direction
+			);
 
-	// 弾の位置と方向を設定
-	bullet->Init(bulletPosition, direction);
+			break;
+		}
+	}
 }
 
 void Player::RecoverAmmo(int amount)
