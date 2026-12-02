@@ -336,10 +336,9 @@ void Player::Shoot()
 	else
 	{
 		// 通常時はプレイヤーの向いている方向に発射
-		direction = Vector3::AxisZ;
+		direction.Set(1.0f, 0.0f, 0.0f);
 		rotation.Apply(direction);
 
-		// 通常時は水平に発射
 		direction.y = 0.0f;
 	}
 

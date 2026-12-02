@@ -157,7 +157,7 @@ void GameCamera::Update()
 	if (m_player->IsAiming())
 	{
 		// カメラの高さを抑える
-		cameraOffset.y *= 0.1f;
+		cameraOffset.y *= 0.3f;
 
 		// カメラまでの距離を調整
 		cameraOffset.Normalize();
