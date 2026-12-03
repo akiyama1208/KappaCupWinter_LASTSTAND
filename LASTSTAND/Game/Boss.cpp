@@ -27,11 +27,11 @@ bool Boss::Start()
     m_hpBarRender.SetMulColor(Vector4(1.0f, 0.0f, 0.0f, 1.0f));
 
     // 初期位置
-    m_position = Vector3(-4500.0f, 0.0f, 7500.0f);
+    m_position = Vector3(15000.0f, 0.0f, 50.0f);
     m_moveSpeed = Vector3(0.0f, 0.0f, 0.0f);
 
     // 通常移動速度
-    m_moveSpeedValue = 150.0f;
+    m_moveSpeedValue = 100.0f;
 
     // プレイヤー取得
     m_player = FindGO<Player>("player");
@@ -41,7 +41,7 @@ bool Boss::Start()
         FindGO<EnemyBulletPool>("enemyBulletPool");
 
     // モデル
-    m_modelRender.Init("Assets/modelData/enemy/enemy.tkm");
+    m_modelRender.Init("Assets/modelData/boss/BossMech.tkm");
     m_modelRender.SetPosition(m_position);
     m_modelRender.Update();
 
@@ -123,6 +123,18 @@ void Boss::Move()
     direction.y = 0.0f;
 
     float distance = direction.Length();
+
+    // プレイヤーの方向を向く
+    if (distance > 0.001f)
+    {
+        Vector3 normalizedDirection = direction;
+        normalizedDirection.Normalize();
+
+        Quaternion rotation;
+        rotation.SetRotationYFromDirectionXZ(normalizedDirection);
+
+        m_modelRender.SetRotation(rotation);
+    }
 
     // 突進中
     if (m_isCharging)

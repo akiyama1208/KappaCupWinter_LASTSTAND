@@ -6,8 +6,6 @@
 
 bool Enemy2::Start()
 {
-    OutputDebugStringA("Enemy2 Start Begin\n");
-
     // HP
     m_hp = 150;
     m_maxHp = 150;
@@ -31,7 +29,7 @@ bool Enemy2::Start()
     m_hpBarRender.SetMulColor(Vector4(0.0f, 1.0f, 0.0f, 1.0f));
 
     // 初期位置
-    m_position = Vector3(1000.0f, 0.0f, 0.0f);
+    m_position = Vector3(7000.0f, 0.0f, 50.0f);
     m_moveSpeed = Vector3(0.0f, 0.0f, 0.0f);
 
     // プレイヤーを取得
@@ -41,14 +39,14 @@ bool Enemy2::Start()
     m_enemyBulletPool = FindGO<EnemyBulletPool>("enemyBulletPool");
 
     // モデルを読み込む
-    m_modelRender.Init("Assets/modelData/MilitaryDrone_TKM/MilitaryDrone.tkm");
+    m_modelRender.Init("Assets/modelData/MilitaryDrone_TKM/MilitaryDrone.tkm",nullptr,0,enModelUpAxisY);
+    m_modelRender.SetScale(Vector3(0.6f, 0.6f, 0.6f));
+    
     m_modelRender.SetPosition(m_position);
     m_modelRender.Update();
 
     // 当たり判定
     m_characterController.Init(125.0f, 200.0f, m_position);
-
-    OutputDebugStringA("Enemy2 Start End\n");
 
     return true;
 }
@@ -68,10 +66,7 @@ void Enemy2::Update()
     Move();
     Attack();
 
-    m_position = m_characterController.Execute(
-        m_moveSpeed,
-        1.0f / 60.0f
-    );
+    m_position = m_characterController.Execute(m_moveSpeed,1.0f / 60.0f);
 
     m_modelRender.SetPosition(m_position);
     m_modelRender.Update();
@@ -109,6 +104,18 @@ void Enemy2::Move()
 
     float distance = direction.Length();
 
+    // プレイヤーの方向を向く
+    if (distance > 0.001f)
+    {
+        Vector3 normalizedDirection = direction;
+        normalizedDirection.Normalize();
+
+        Quaternion rotation;
+        rotation.SetRotationYFromDirectionXZ(normalizedDirection);
+
+        m_modelRender.SetRotation(rotation);
+    }
+    
     if (distance < 1500.0f)
     {
         // 近すぎる場合は後退

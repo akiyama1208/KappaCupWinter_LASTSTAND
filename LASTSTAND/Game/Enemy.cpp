@@ -5,19 +5,21 @@
 
 bool Enemy::Start()
 {
-    m_position = Vector3(1000.0f,0.0f,0.0f);
+    m_position = Vector3(3000.0f, 0.0f, 50.0f);
     m_moveSpeed = Vector3(0.0f, 0.0f, 0.0f);
 
     // プレイヤーを取得
     m_player = FindGO<Player>("player");
 
     // 敵モデルを読み込む
-    m_modelRender.Init("Assets/modelData/robot_start_TKM/robot_start.tkm");
-    m_modelRender.SetPosition(m_position);
+    m_modelRender.Init("Assets/modelData/robot_start_TKM/robot_start.tkm", nullptr,0,enModelUpAxisY);
+    m_modelRender.SetPosition(
+        Vector3(m_position.x, m_position.y + 75.0f, m_position.z)
+    );
     m_modelRender.Update();
 
     // 当たり判定を初期化
-    m_characterController.Init(125.0f, 200.0f, m_position);
+    m_characterController.Init(40.0f, 75.0f, m_position);
 
     m_hpFontRender.SetPosition(m_hpFontPosition);
 
@@ -79,8 +81,22 @@ void Enemy::Update()
     Vector3 direction = m_player->position - m_position;
     direction.y = 0.0f;
 
-    // 追跡を開始する距離
+    // 正規化する前に距離を計算
     float distance = direction.Length();
+
+    // 一定距離以内ならプレイヤーの方向を向く
+    if (distance > 0.001f)
+    {
+        Vector3 normalizedDirection = direction;
+        normalizedDirection.Normalize();
+
+        Quaternion rotation;
+        rotation.SetRotationYFromDirectionXZ(normalizedDirection);
+
+        m_modelRender.SetRotation(rotation);
+    }
+
+    // 追跡を開始する距離
     float detectionRange = 2000.0f;
 
     // 一定距離以内なら追いかける
@@ -91,16 +107,15 @@ void Enemy::Update()
     }
     else
     {
-        // 遠いとき、または十分に近いときは停止
         m_moveSpeed = Vector3(0.0f, 0.0f, 0.0f);
     }
 
-    m_position = m_characterController.Execute(
-        m_moveSpeed,
-        1.0f / 60.0f
-    );
+    m_position = m_characterController.Execute(m_moveSpeed, 1.0f / 60.0f);
+    
+    Vector3 modelPosition = m_position;
+    modelPosition.y += 75.0f;
 
-    m_modelRender.SetPosition(m_position);
+    m_modelRender.SetPosition(modelPosition);
     m_modelRender.Update();
 }
 
@@ -139,8 +154,6 @@ void Enemy::TakeDamage(int damage)
         se->Init(6);
         se->SetVolume(3.5f);
         se->Play(false);
-
-        OutputDebugStringA("Enemy deleted\n");
 
         DeleteGO(this);
         return;

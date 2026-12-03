@@ -25,7 +25,7 @@ bool Enemy3::Start()
     m_hpBarRender.SetMulColor(Vector4(0.0f, 1.0f, 0.0f, 1.0f));
 
     // 初期位置
-    m_position = Vector3(1000.0f, 0.0f,0.0f);
+    m_position = Vector3(10000.0f, 0.0f,50.0f);
     m_moveSpeed = Vector3(0.0f, 0.0f, 0.0f);
 
     // 通常移動速度
@@ -35,7 +35,7 @@ bool Enemy3::Start()
     m_player = FindGO<Player>("player");
 
     // モデル
-    m_modelRender.Init("Assets/modelData/piston_mech_bruiser_TKM/piston_mech_bruiser.tkm");
+    m_modelRender.Init("Assets/modelData/piston_mech_bruiser_LOD/piston_mech_bruiser_20k.tkm",nullptr,0,enModelUpAxisY);
     m_modelRender.SetPosition(m_position);
     m_modelRender.Update();
 
@@ -74,7 +74,10 @@ void Enemy3::Update()
 
     m_position = m_characterController.Execute(m_moveSpeed,1.0f / 60.0f);
 
-    m_modelRender.SetPosition(m_position);
+    Vector3 modelPosition = m_position;
+    modelPosition.y += 100.0f;
+
+    m_modelRender.SetPosition(modelPosition);
     m_modelRender.Update();
 
     // HPバー更新
@@ -108,6 +111,18 @@ void Enemy3::Move()
     direction.y = 0.0f;
 
     float distance = direction.Length();
+
+    // プレイヤーの方向を向く
+    if (distance > 0.001f)
+    {
+        Vector3 normalizedDirection = direction;
+        normalizedDirection.Normalize();
+
+        Quaternion rotation;
+        rotation.SetRotationYFromDirectionXZ(normalizedDirection);
+
+        m_modelRender.SetRotation(rotation);
+    }
 
     // 突進中
     if (m_isCharging)

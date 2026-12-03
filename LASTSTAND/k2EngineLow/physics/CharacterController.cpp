@@ -268,7 +268,11 @@ namespace nsK2EngineLow {
 			if (fabsf(endPos.y - callback.startPos.y) > FLT_EPSILON) {
 				PhysicsWorld::GetInstance()->ConvexSweepTest((const btConvexShape*)m_collider.GetBody(), start, end, callback);
 				if (callback.isHit) {
-					//ìñÇΩÇ¡ÇΩÅB
+					// ìñÇΩÇ¡ÇΩÅB
+					char text[128];
+					sprintf_s(text, "Ground Hit Y: %.2f\n", callback.hitPos.y);
+					OutputDebugStringA(text);
+
 					moveSpeed.y = 0.0f;
 					m_isJump = false;
 					m_isOnGround = true;
