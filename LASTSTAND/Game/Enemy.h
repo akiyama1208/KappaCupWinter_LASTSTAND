@@ -8,6 +8,7 @@ public:
     bool Start() override;
     void Update() override;
     void Render(RenderContext& rc) override;
+    void PlayAnimation();
 
     const Vector3& GetPosition() const
     {
@@ -36,6 +37,30 @@ public:
 protected:
     ModelRender m_modelRender;
     CharacterController m_characterController;
+
+    // アニメーションクリップ
+    enum EnAnimationClip
+    {
+        enAnimationClip_Idle,
+        enAnimationClip_Walk,
+        enAnimationClip_Attack,
+        enAnimationClip_Death,
+        enAnimationClip_Num,
+    };
+
+    AnimationClip m_animationClips[enAnimationClip_Num];
+
+    // アニメーションの状態
+    enum EnAnimationState
+    {
+        enAnimationState_Idle,
+        enAnimationState_Walk,
+        enAnimationState_Attack,
+        enAnimationState_Death,
+    };
+
+    EnAnimationState m_animationState = enAnimationState_Idle;
+    EnAnimationState m_previousAnimationState = enAnimationState_Death;
 
     // 敵のHP表示
     FontRender m_hpFontRender;

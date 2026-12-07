@@ -11,15 +11,23 @@ bool Enemy::Start()
     // プレイヤーを取得
     m_player = FindGO<Player>("player");
 
+    //アニメーションクリップをロードする
+    m_animationClips[enAnimationClip_Idle].Load("Assets/animData/enemy1_idle.tka");
+    m_animationClips[enAnimationClip_Idle].SetLoopFlag(true);
+    m_animationClips[enAnimationClip_Walk].Load("Assets/animData/enemy1_walk.tka");
+    m_animationClips[enAnimationClip_Walk].SetLoopFlag(true);
+    m_animationClips[enAnimationClip_Attack].Load("Assets/animData/enemy1_attack.tka");
+    m_animationClips[enAnimationClip_Attack].SetLoopFlag(false);
+    m_animationClips[enAnimationClip_Death].Load("Assets/animData/enemy1_death.tka");
+    m_animationClips[enAnimationClip_Death].SetLoopFlag(false);
+
     // 敵モデルを読み込む
-    m_modelRender.Init("Assets/modelData/robot_start_TKM/robot_start.tkm", nullptr,0,enModelUpAxisY);
-    m_modelRender.SetPosition(
-        Vector3(m_position.x, m_position.y + 75.0f, m_position.z)
-    );
+    m_modelRender.Init("Assets/modelData/robot_start_TKM/robot_start.tkm", m_animationClips, enAnimationClip_Num, enModelUpAxisY);
+    m_modelRender.SetPosition(Vector3(m_position.x, m_position.y + 75.0f, m_position.z));
     m_modelRender.Update();
 
     // 当たり判定を初期化
-    m_characterController.Init(40.0f, 75.0f, m_position);
+    m_characterController.Init(40.0f, 70.0f, m_position);
 
     m_hpFontRender.SetPosition(m_hpFontPosition);
 
@@ -97,17 +105,25 @@ void Enemy::Update()
     }
 
     // 追跡を開始する距離
-    float detectionRange = 2000.0f;
+    float detectionRange = 1500.0f;
 
     // 一定距離以内なら追いかける
     if (distance <= detectionRange && distance > 300.0f)
     {
+        // プレイヤーを追跡
         direction.Normalize();
         m_moveSpeed = direction * m_moveSpeedValue;
+
+        // 歩行アニメーション
+        m_animationState = enAnimationState_Walk;
     }
     else
     {
+        // 移動停止
         m_moveSpeed = Vector3(0.0f, 0.0f, 0.0f);
+
+        // 待機アニメーション
+        m_animationState = enAnimationState_Idle;
     }
 
     m_position = m_characterController.Execute(m_moveSpeed, 1.0f / 60.0f);
@@ -116,7 +132,38 @@ void Enemy::Update()
     modelPosition.y += 75.0f;
 
     m_modelRender.SetPosition(modelPosition);
+    PlayAnimation();
     m_modelRender.Update();
+}
+
+void Enemy::PlayAnimation()
+{
+    // アニメーション状態が変わっていなければ再生しない
+    if (m_animationState == m_previousAnimationState)
+    {
+        return;
+    }
+
+    switch (m_animationState)
+    {
+    case enAnimationState_Idle:
+        m_modelRender.PlayAnimation(enAnimationClip_Idle);
+        break;
+
+    case enAnimationState_Walk:
+        m_modelRender.PlayAnimation(enAnimationClip_Walk);
+        break;
+
+    case enAnimationState_Attack:
+        m_modelRender.PlayAnimation(enAnimationClip_Attack);
+        break;
+
+    case enAnimationState_Death:
+        m_modelRender.PlayAnimation(enAnimationClip_Death);
+        break;
+    }
+
+    m_previousAnimationState = m_animationState;
 }
 
 void Enemy::Render(RenderContext& rc)

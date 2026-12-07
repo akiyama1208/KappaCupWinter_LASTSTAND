@@ -115,6 +115,19 @@ void Boss::Update()
     m_hpBarRender.Update();
 }
 
+// エリアの外へ出る向きの速度を止める
+void Boss::LimitMoveToArea()
+{
+    const float deltaTime = 1.0f / 60.0f;
+
+    Vector3 next = m_position + m_moveSpeed * deltaTime;
+
+    if (next.x < m_areaMin.x && m_moveSpeed.x < 0.0f) m_moveSpeed.x = 0.0f;
+    if (next.x > m_areaMax.x && m_moveSpeed.x > 0.0f) m_moveSpeed.x = 0.0f;
+    if (next.z < m_areaMin.z && m_moveSpeed.z < 0.0f) m_moveSpeed.z = 0.0f;
+    if (next.z > m_areaMax.z && m_moveSpeed.z > 0.0f) m_moveSpeed.z = 0.0f;
+}
+
 void Boss::Move()
 {
     const float deltaTime = 1.0f / 60.0f;
@@ -141,7 +154,7 @@ void Boss::Move()
     {
         m_chargeElapsed += deltaTime;
 
-        m_moveSpeed = m_chargeDirection * 700.0f;
+        m_moveSpeed = m_chargeDirection * 500.0f;
 
         if (m_chargeElapsed >= m_chargeDuration)
         {
@@ -150,6 +163,8 @@ void Boss::Move()
             m_chargeTimer = 0.0f;
         }
 
+        // エリアの外へは出ない
+        LimitMoveToArea();
         return;
     }
 
@@ -157,8 +172,9 @@ void Boss::Move()
     m_chargeTimer += deltaTime;
 
     // 一定時間経過したら突進
+    // （後退距離より近いときは突進せず、下がることを優先する）
     if (m_chargeTimer >= m_chargeInterval &&
-        distance > 300.0f &&
+        distance >= m_retreatDistance &&
         distance < 1800.0f)
     {
         direction.Normalize();
@@ -168,21 +184,42 @@ void Boss::Move()
         m_chargeElapsed = 0.0f;
         m_hasHitPlayer = false;
 
-        m_moveSpeed = m_chargeDirection * 700.0f;
+        m_moveSpeed = m_chargeDirection * 500.0f;
 
+        LimitMoveToArea();
         return;
     }
 
-    // 通常追跡
-    if (distance > 300.0f)
+    if (distance < m_retreatDistance)
     {
+        // プレイヤーが近いので、離れる向きへ下がる
+        Vector3 away = m_position - m_player->position;
+        away.y = 0.0f;
+
+        if (away.Length() > 0.001f)
+        {
+            away.Normalize();
+            m_moveSpeed = away * m_retreatSpeed;
+        }
+        else
+        {
+            m_moveSpeed = Vector3(0.0f, 0.0f, 0.0f);
+        }
+    }
+    else if (distance > m_retreatDistance + m_approachMargin)
+    {
+        // 通常追跡（後退距離の少し外側で止まる）
         direction.Normalize();
         m_moveSpeed = direction * m_moveSpeedValue;
     }
     else
     {
+        // 後退距離のすぐ外側ではその場で待機
         m_moveSpeed = Vector3(0.0f, 0.0f, 0.0f);
     }
+
+    // エリアの外へは出ない
+    LimitMoveToArea();
 }
 
 void Boss::Attack()
@@ -213,6 +250,13 @@ void Boss::Attack()
     // 突進中は遠距離攻撃しない
     if (m_isCharging)
     {
+        return;
+    }
+
+    // プレイヤーが遠すぎるときは撃たない
+    if (distance > m_attackRange)
+    {
+        m_attackTimer = 0.0f;
         return;
     }
 

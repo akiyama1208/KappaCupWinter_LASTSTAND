@@ -325,29 +325,53 @@ void Player::Shoot()
 	// 弾数を1発消費
 	m_ammo--;
 
-	// 弾の発射方向を取得
+	// 銃口の位置（プレイヤーの向きの前方）
+	Vector3 forward;
+	forward.Set(1.0f, 0.0f, 0.0f);
+	rotation.Apply(forward);
+	forward.y = 0.0f;
+	forward.Normalize();
+
+	Vector3 bulletPosition = position;
+	bulletPosition.y += 60.0f;
+	bulletPosition += forward * 100.0f;
+
+	// 弾の発射方向
 	Vector3 direction;
 
 	if (m_isAiming && m_gameCamera != nullptr)
 	{
-		// エイム中はカメラの正面方向に発射
-		direction = m_gameCamera->GetCameraDirection();
+		// 画面中央（カメラの視線）
+		Vector3 camPos = g_camera3D->GetPosition();
+		Vector3 camDir = m_gameCamera->GetCameraDirection();
+		camDir.Normalize();
+
+		// 視線の先の点。壁などに当たればその点にする
+		const float AIM_RANGE = 5000.0f;
+		Vector3 aimPoint = camPos + camDir * AIM_RANGE;
+
+		Vector3 hitPos;
+		if (PhysicsWorld::GetInstance()->RayTest(camPos, aimPoint, hitPos))
+		{
+			aimPoint = hitPos;
+		}
+
+		// 銃口から狙い先へ撃つ
+		direction = aimPoint - bulletPosition;
+
+		// 狙い先が近すぎる、または後ろ側ならカメラの正面を使う
+		if (direction.Length() < 50.0f || direction.Dot(camDir) <= 0.0f)
+		{
+			direction = camDir;
+		}
 	}
 	else
 	{
 		// 通常時はプレイヤーの向いている方向に発射
-		direction.Set(1.0f, 0.0f, 0.0f);
-		rotation.Apply(direction);
-
-		direction.y = 0.0f;
+		direction = forward;
 	}
 
 	direction.Normalize();
-
-	// 弾の発射位置を設定
-	Vector3 bulletPosition = position;
-	bulletPosition.y += 60.0f;
-	bulletPosition += direction * 100.0f;
 
 	// 弾プールから未使用の弾を探す
 	for (int i = 0; i < BULLET_POOL_SIZE; i++)

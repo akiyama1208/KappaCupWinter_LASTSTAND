@@ -40,13 +40,13 @@ bool Enemy2::Start()
 
     // モデルを読み込む
     m_modelRender.Init("Assets/modelData/MilitaryDrone_TKM/MilitaryDrone.tkm",nullptr,0,enModelUpAxisY);
-    m_modelRender.SetScale(Vector3(0.6f, 0.6f, 0.6f));
+    m_modelRender.SetScale(Vector3(0.5f, 0.5f, 0.5f));
     
     m_modelRender.SetPosition(m_position);
     m_modelRender.Update();
 
     // 当たり判定
-    m_characterController.Init(125.0f, 200.0f, m_position);
+    m_characterController.Init(125.0f, 150.0f, m_position);
 
     return true;
 }

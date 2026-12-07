@@ -5,6 +5,58 @@
 #include "physics/Physics.h"
 #include "sound/SoundSource.h"
 
+namespace
+{
+    constexpr float ENEMY1_OFFSET_Y = 50.0f;
+    constexpr float ENEMY1_RADIUS = 100.0f;
+
+    constexpr float ENEMY2_OFFSET_Y = 250.0f; 
+    constexpr float ENEMY2_OFFSET_X = -50.0f;
+    constexpr float ENEMY2_RADIUS = 100.0f;
+
+    constexpr float ENEMY3_OFFSET_Y = 50.0f;
+    constexpr float ENEMY3_RADIUS = 125.0f;
+
+    constexpr float BOSS_OFFSET_Y = 225.0f; 
+    constexpr float BOSS_OFFSET_X = -50.0f;
+    constexpr float BOSS_RADIUS = 100.0f;
+
+    // 線分(oldPos→newPos)と球(center, radius)が当たっているか
+    bool HitSegmentSphere(
+        const Vector3& oldPos,
+        const Vector3& newPos,
+        const Vector3& center,
+        float radius)
+    {
+        Vector3 toCenter = center - oldPos;
+        Vector3 move = newPos - oldPos;
+
+        float moveLengthSq = move.Dot(move);
+        float t = 0.0f;
+
+        if (moveLengthSq > 0.0f)
+        {
+            t = toCenter.Dot(move) / moveLengthSq;
+
+            if (t < 0.0f) t = 0.0f;
+            if (t > 1.0f) t = 1.0f;
+        }
+
+        Vector3 closestPosition = oldPos + move * t;
+
+        return (center - closestPosition).Length() < radius;
+    }
+
+    // 命中SEを再生
+    void PlayHitSE()
+    {
+        SoundSource* se = NewGO<SoundSource>(0);
+        se->Init(3);
+        se->SetVolume(3.5f);
+        se->Play(false);
+    }
+}
+
 Bullet::Bullet()
 {
 }
@@ -84,33 +136,12 @@ void Bullet::Update()
 
     if (enemy != nullptr)
     {
-        Vector3 enemyPosition = enemy->GetPosition();
-        enemyPosition.y += 100.0f;
+        Vector3 center = enemy->GetPosition();
+        center.y += ENEMY1_OFFSET_Y;
 
-        Vector3 toEnemy = enemyPosition - oldPosition;
-        Vector3 move = newPosition - oldPosition;
-
-        float moveLengthSq = move.Dot(move);
-        float t = 0.0f;
-
-        if (moveLengthSq > 0.0f)
+        if (HitSegmentSphere(oldPosition, newPosition, center, ENEMY1_RADIUS))
         {
-            t = toEnemy.Dot(move) / moveLengthSq;
-
-            if (t < 0.0f) t = 0.0f;
-            if (t > 1.0f) t = 1.0f;
-        }
-
-        Vector3 closestPosition = oldPosition + move * t;
-
-        if ((enemyPosition - closestPosition).Length() < 110.0f)
-        {
-            // 命中SEを再生
-            SoundSource* se = NewGO<SoundSource>(0);
-            se->Init(3);
-            se->SetVolume(3.5f);
-            se->Play(false);
-
+            PlayHitSE();
             enemy->TakeDamage(25);
             Deactivate();
             return;
@@ -122,33 +153,13 @@ void Bullet::Update()
 
     if (enemy2 != nullptr)
     {
-        Vector3 enemyPosition = enemy2->GetPosition();
-        enemyPosition.y += 100.0f;
+        Vector3 center = enemy2->GetPosition();
+        center.x += ENEMY2_OFFSET_X;
+        center.y += ENEMY2_OFFSET_Y;
 
-        Vector3 toEnemy = enemyPosition - oldPosition;
-        Vector3 move = newPosition - oldPosition;
-
-        float moveLengthSq = move.Dot(move);
-        float t = 0.0f;
-
-        if (moveLengthSq > 0.0f)
+        if (HitSegmentSphere(oldPosition, newPosition, center, ENEMY2_RADIUS))
         {
-            t = toEnemy.Dot(move) / moveLengthSq;
-
-            if (t < 0.0f) t = 0.0f;
-            if (t > 1.0f) t = 1.0f;
-        }
-
-        Vector3 closestPosition = oldPosition + move * t;
-
-        if ((enemyPosition - closestPosition).Length() < 110.0f)
-        {
-            // 命中SEを再生
-            SoundSource* se = NewGO<SoundSource>(0);
-            se->Init(3);
-            se->SetVolume(3.5f);
-            se->Play(false);
-
+            PlayHitSE();
             enemy2->TakeDamage(25);
             Deactivate();
             return;
@@ -160,33 +171,12 @@ void Bullet::Update()
 
     if (enemy3 != nullptr)
     {
-        Vector3 enemyPosition = enemy3->GetPosition();
-        enemyPosition.y += 100.0f;
+        Vector3 center = enemy3->GetPosition();
+        center.y += ENEMY3_OFFSET_Y;
 
-        Vector3 toEnemy = enemyPosition - oldPosition;
-        Vector3 move = newPosition - oldPosition;
-
-        float moveLengthSq = move.Dot(move);
-        float t = 0.0f;
-
-        if (moveLengthSq > 0.0f)
+        if (HitSegmentSphere(oldPosition, newPosition, center, ENEMY3_RADIUS))
         {
-            t = toEnemy.Dot(move) / moveLengthSq;
-
-            if (t < 0.0f) t = 0.0f;
-            if (t > 1.0f) t = 1.0f;
-        }
-
-        Vector3 closestPosition = oldPosition + move * t;
-
-        if ((enemyPosition - closestPosition).Length() < 110.0f)
-        {
-            // 命中SEを再生
-            SoundSource* se = NewGO<SoundSource>(0);
-            se->Init(3);
-            se->SetVolume(3.5f);
-            se->Play(false);
-
+            PlayHitSE();
             enemy3->TakeDamage(25);
             Deactivate();
             return;
@@ -198,33 +188,13 @@ void Bullet::Update()
 
     if (boss != nullptr)
     {
-        Vector3 bossPosition = boss->GetPosition();
-        bossPosition.y += 100.0f;
+        Vector3 center = boss->GetPosition();
+        center.x += BOSS_OFFSET_X;
+        center.y += BOSS_OFFSET_Y;
 
-        Vector3 toBoss = bossPosition - oldPosition;
-        Vector3 move = newPosition - oldPosition;
-
-        float moveLengthSq = move.Dot(move);
-        float t = 0.0f;
-
-        if (moveLengthSq > 0.0f)
+        if (HitSegmentSphere(oldPosition, newPosition, center, BOSS_RADIUS))
         {
-            t = toBoss.Dot(move) / moveLengthSq;
-
-            if (t < 0.0f) t = 0.0f;
-            if (t > 1.0f) t = 1.0f;
-        }
-
-        Vector3 closestPosition = oldPosition + move * t;
-
-        if ((bossPosition - closestPosition).Length() < 110.0f)
-        {
-            // 命中SEを再生
-            SoundSource* se = NewGO<SoundSource>(0);
-            se->Init(3);
-            se->SetVolume(3.5f);
-            se->Play(false);
-
+            PlayHitSE();
             boss->TakeDamage(25);
             Deactivate();
             return;
