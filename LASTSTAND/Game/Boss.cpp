@@ -9,6 +9,7 @@ bool Boss::Start()
     // HP
     m_hp = 500;
     m_maxHp = 500;
+    m_lastHp = m_hp;
 
     // HP表示
     m_hpLabel = L"BOSS HP";
@@ -30,8 +31,8 @@ bool Boss::Start()
     m_position = Vector3(15000.0f, 0.0f, 50.0f);
     m_moveSpeed = Vector3(0.0f, 0.0f, 0.0f);
 
-    // 通常移動速度
-    m_moveSpeedValue = 100.0f;
+    // 通常移動速度（歩きのアニメーションで足が滑らない速さ）
+    m_moveSpeedValue = 147.0f;
 
     // プレイヤー取得
     m_player = FindGO<Player>("player");
@@ -40,8 +41,21 @@ bool Boss::Start()
     m_enemyBulletPool =
         FindGO<EnemyBulletPool>("enemyBulletPool");
 
-    // モデル
-    m_modelRender.Init("Assets/modelData/boss/BossMech.tkm");
+    // アニメーションクリップをロードする
+    m_bossClips[enBossClip_Idle].Load("Assets/animData/boss_idle.tka");
+    m_bossClips[enBossClip_Idle].SetLoopFlag(true);
+    m_bossClips[enBossClip_Walk].Load("Assets/animData/boss_walk.tka");
+    m_bossClips[enBossClip_Walk].SetLoopFlag(true);
+    m_bossClips[enBossClip_Attack].Load("Assets/animData/boss_attack.tka");
+    m_bossClips[enBossClip_Attack].SetLoopFlag(false);
+    m_bossClips[enBossClip_Hit].Load("Assets/animData/boss_hit.tka");
+    m_bossClips[enBossClip_Hit].SetLoopFlag(false);
+    m_bossClips[enBossClip_Death].Load("Assets/animData/boss_death.tka");
+    m_bossClips[enBossClip_Death].SetLoopFlag(false);
+
+    // モデル（このモデルはY軸が上）
+    m_modelRender.Init("Assets/modelData/boss/BossMech.tkm",
+        m_bossClips, enBossClip_Num, enModelUpAxisY);
     m_modelRender.SetPosition(m_position);
     m_modelRender.Update();
 
@@ -63,35 +77,96 @@ void Boss::Update()
         return;
     }
 
-    // 移動
-    Move();
+    const float deltaTime = 1.0f / 60.0f;
+
+    if (m_isDead)
+    {
+        // 死亡中：動かず、死亡アニメーションを再生して、終わったら消す
+        m_moveSpeed = Vector3(0.0f, 0.0f, 0.0f);
+        m_bossState = enBossClip_Death;
+        m_deathTimer += deltaTime;
+        if (m_deathTimer >= m_deathDuration)
+        {
+            DeleteGO(this);
+            return;
+        }
+    }
+    else
+    {
+        CheckStagger();
+
+        if (m_isStaggering)
+        {
+            // よろめき中：動かない
+            m_moveSpeed = Vector3(0.0f, 0.0f, 0.0f);
+            m_bossState = enBossClip_Hit;
+            m_staggerTimer += deltaTime;
+            if (m_staggerTimer >= m_staggerDuration)
+            {
+                m_isStaggering = false;
+            }
+        }
+        else
+        {
+            // 移動
+            Move();
+        }
+    }
 
     m_position = m_characterController.Execute(
         m_moveSpeed,
         1.0f / 60.0f
     );
 
-    // 突進中の接触判定
-    if (m_isCharging && !m_hasHitPlayer)
+    if (!m_isDead && !m_isStaggering)
     {
-        Vector3 distance = m_player->position - m_position;
-        distance.y = 0.0f;
-
-        if (distance.Length() < 350.0f)
+        // 突進中の接触判定
+        if (m_isCharging && !m_hasHitPlayer)
         {
-            m_player->TakeDamage(25);
-            m_hasHitPlayer = true;
+            Vector3 distance = m_player->position - m_position;
+            distance.y = 0.0f;
+
+            if (distance.Length() < 350.0f)
+            {
+                m_player->TakeDamage(25);
+                m_hasHitPlayer = true;
+            }
+        }
+
+        // 攻撃
+        Attack();
+
+        // アニメーションの状態を決める
+        if (m_isShooting)
+        {
+            m_bossState = enBossClip_Attack;
+        }
+        else if (m_moveSpeed.Length() > 1.0f)
+        {
+            m_bossState = enBossClip_Walk;
+        }
+        else
+        {
+            m_bossState = enBossClip_Idle;
         }
     }
 
-    // 攻撃
-    Attack();
+    // 状態が変わったときだけ、アニメーションを再生する
+    if (m_bossState != m_prevBossState)
+    {
+        m_modelRender.PlayAnimation(m_bossState);
+        m_prevBossState = m_bossState;
+    }
 
     // モデル更新
     m_modelRender.SetPosition(m_position);
     m_modelRender.Update();
 
-    // HPバー更新
+    UpdateHpBar();
+}
+
+void Boss::UpdateHpBar()
+{
     float hpRate = (float)m_hp / m_maxHp;
 
     m_hpBarRender.SetScale(
@@ -113,6 +188,57 @@ void Boss::Update()
 
     m_hpBarBackRender.Update();
     m_hpBarRender.Update();
+}
+
+void Boss::CheckStagger()
+{
+    const float deltaTime = 1.0f / 60.0f;
+
+    if (m_hitCooldown > 0.0f)
+    {
+        m_hitCooldown -= deltaTime;
+    }
+
+    if (m_hp < m_lastHp && m_hp > 0)
+    {
+        // 区切りを越えたか
+        bool crossed = false;
+        for (int i = 0; i < 3; i++)
+        {
+            int threshold = m_maxHp * m_staggerPercent[i] / 100;
+            if (m_lastHp > threshold && m_hp <= threshold)
+            {
+                crossed = true;
+                break;
+            }
+        }
+
+        if (crossed)
+        {
+            // 途中の行動は中止して、長くよろめく
+            m_isShooting = false;
+            m_isCharging = false;
+            m_chargeElapsed = 0.0f;
+            m_chargeTimer = 0.0f;
+            m_shootTimer = 0.0f;
+            StartStagger(1.9f);
+        }
+        else if (!m_isStaggering && !m_isShooting && !m_isCharging &&
+            m_hitCooldown <= 0.0f)
+        {
+            StartStagger(0.6f);
+        }
+    }
+    m_lastHp = m_hp;
+}
+
+void Boss::StartStagger(float duration)
+{
+    m_isStaggering = true;
+    m_staggerTimer = 0.0f;
+    m_staggerDuration = duration;
+    m_hitCooldown = 1.5f;
+    m_prevBossState = enBossClip_Num;   // 同じ状態でも、必ず頭から再生し直す
 }
 
 // エリアの外へ出る向きの速度を止める
@@ -146,7 +272,15 @@ void Boss::Move()
         Quaternion rotation;
         rotation.SetRotationYFromDirectionXZ(normalizedDirection);
 
-        m_modelRender.SetRotation(rotation);
+        m_rotation = rotation;
+        m_modelRender.SetRotation(m_rotation);
+    }
+
+    // 連射中はその場で止まる
+    if (m_isShooting)
+    {
+        m_moveSpeed = Vector3(0.0f, 0.0f, 0.0f);
+        return;
     }
 
     // 突進中
@@ -247,6 +381,13 @@ void Boss::Attack()
         m_meleeTimer = 0.0f;
     }
 
+    // 連射中は、その進行だけを行う
+    if (m_isShooting)
+    {
+        UpdateShooting();
+        return;
+    }
+
     // 突進中は遠距離攻撃しない
     if (m_isCharging)
     {
@@ -256,37 +397,73 @@ void Boss::Attack()
     // プレイヤーが遠すぎるときは撃たない
     if (distance > m_attackRange)
     {
-        m_attackTimer = 0.0f;
+        m_shootTimer = 0.0f;
         return;
     }
 
-    // 遠距離攻撃
-    m_attackTimer += deltaTime;
+    // 遠距離攻撃：一定時間ごとに連射を始める
+    m_shootTimer += deltaTime;
 
-    if (m_attackTimer >= m_attackInterval)
+    if (m_shootTimer >= m_attackInterval)
     {
-        m_attackTimer = 0.0f;
-
-        if (m_enemyBulletPool != nullptr)
-        {
-            Vector3 bulletPosition = m_position;
-            bulletPosition.y += 100.0f;
-
-            Vector3 bulletDirection =
-                m_player->position - bulletPosition;
-
-            bulletDirection.Normalize();
-
-            m_enemyBulletPool->Shoot(
-                bulletPosition,
-                bulletDirection
-            );
-
-            // 発射SE
-            SoundSource* se = NewGO<SoundSource>(0);
-            se->Init(4);
-            se->SetVolume(3.5f);
-            se->Play(false);
-        }
+        m_shootTimer = 0.0f;
+        StartShooting();
     }
+}
+
+// 肩の銃口からの連射を始める
+void Boss::StartShooting()
+{
+    m_isShooting = true;
+    m_shootElapsed = 0.0f;
+    m_shotIndex = 0;
+}
+
+// 連射の進行：決めた瞬間に弾を出す
+void Boss::UpdateShooting()
+{
+    m_shootElapsed += 1.0f / 60.0f;
+
+    while (m_shotIndex < 3 && m_shootElapsed >= m_shotTimes[m_shotIndex])
+    {
+        // 左・右・左の順に撃つ
+        FireShoulderGun(m_shotIndex % 2 == 0);
+        m_shotIndex++;
+    }
+
+    if (m_shootElapsed >= m_shootDuration)
+    {
+        m_isShooting = false;
+    }
+}
+
+// 肩の銃口から弾を1発出す
+void Boss::FireShoulderGun(bool isLeft)
+{
+    if (m_enemyBulletPool == nullptr)
+    {
+        return;
+    }
+
+    // 銃口の位置：モデル座標の位置を、ボスの向きで回してから、位置に足す
+    Vector3 offset = isLeft ? m_muzzleLeft : m_muzzleRight;
+    m_rotation.Apply(offset);
+    Vector3 bulletPosition = m_position + offset;
+
+    // プレイヤーへ向けて撃つ
+    Vector3 target = m_player->position;
+    target.y += 60.0f;   // 足元ではなく、体のあたりを狙う
+    Vector3 bulletDirection = target - bulletPosition;
+    bulletDirection.Normalize();
+
+    m_enemyBulletPool->Shoot(
+        bulletPosition,
+        bulletDirection
+    );
+
+    // 発射SE
+    SoundSource* se = NewGO<SoundSource>(0);
+    se->Init(4);
+    se->SetVolume(3.5f);
+    se->Play(false);
 }

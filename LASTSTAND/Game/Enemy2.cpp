@@ -53,6 +53,13 @@ bool Enemy2::Start()
 
 void Enemy2::Update()
 {
+    // 倒されたらすぐ消す
+    if (m_isDead)
+    {
+        DeleteGO(this);
+        return;
+    }
+
     if (m_player == nullptr)
     {
         return;

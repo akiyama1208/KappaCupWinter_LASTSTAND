@@ -89,7 +89,7 @@ void Player::Update()
 	}
 
 	// 敵との接触判定
-	CheckEnemyCollision();
+	//CheckEnemyCollision();
 	//回転処理
 	Rotation();
 	// 射撃間隔を更新

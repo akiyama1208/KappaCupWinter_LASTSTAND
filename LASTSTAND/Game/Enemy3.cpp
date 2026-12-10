@@ -47,6 +47,13 @@ bool Enemy3::Start()
 
 void Enemy3::Update()
 {
+    // 倒されたらすぐ消す
+    if (m_isDead)
+    {
+        DeleteGO(this);
+        return;
+    }
+
     if (m_player == nullptr)
     {
         return;
@@ -56,6 +63,7 @@ void Enemy3::Update()
     {
         return;
     }
+
 
     Move();
 

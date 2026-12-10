@@ -51,9 +51,7 @@ void Enemy::Update()
     // HPバーの長さを更新
     float hpRate = (float)m_hp / m_maxHp;
 
-    m_hpBarRender.SetScale(
-        Vector3(hpRate, 1.0f, 1.0f)
-    );
+    m_hpBarRender.SetScale(Vector3(hpRate, 1.0f, 1.0f));
 
     // HP残量に応じて色を変更
     if (hpRate > 0.5f)
@@ -72,6 +70,19 @@ void Enemy::Update()
     // HPバーを更新
     m_hpBarBackRender.Update();
     m_hpBarRender.Update();
+
+    // 死亡中は、死亡アニメーションだけ再生して、終わったら消す
+    if (m_isDead)
+    {
+        m_deathTimer += 1.0f / 60.0f;
+        PlayAnimation();
+        m_modelRender.Update();
+        if (m_deathTimer >= 4.6f)   // 死亡アニメーションの長さ
+        {
+            DeleteGO(this);
+        }
+        return;
+    }
 
     // プレイヤーがいなければ処理を終了
     if (m_player == nullptr)
@@ -92,7 +103,7 @@ void Enemy::Update()
     // 正規化する前に距離を計算
     float distance = direction.Length();
 
-    // 一定距離以内ならプレイヤーの方向を向く
+    // プレイヤーの方向を向く
     if (distance > 0.001f)
     {
         Vector3 normalizedDirection = direction;
@@ -104,30 +115,53 @@ void Enemy::Update()
         m_modelRender.SetRotation(rotation);
     }
 
-    // 追跡を開始する距離
-    float detectionRange = 1500.0f;
+    float detectionRange = 1500.0f;   // 追跡を始める距離
+    float attackRange = 175.0f;    // 攻撃する距離
+    float attackTime = 2.6f;      // 攻撃アニメーションの長さ（秒）
+    float attackWait = 0.5f;      // 攻撃と攻撃の間の待ち時間（秒）
 
-    // 一定距離以内なら追いかける
-    if (distance <= detectionRange && distance > 300.0f)
+    if (distance <= attackRange)
     {
-        // プレイヤーを追跡
+        // 攻撃：止まって、攻撃と待機を繰り返す
+        m_moveSpeed = Vector3(0.0f, 0.0f, 0.0f);
+        m_attackTimer += 1.0f / 60.0f;
+        if (m_attackTimer >= attackTime + attackWait)
+        {
+            m_attackTimer = 0.0f;
+            m_hasHit = false;      // 次の攻撃のために戻す
+        }
+
+        bool isAttacking = (m_attackTimer < attackTime);
+        m_animationState = isAttacking ? enAnimationState_Attack : enAnimationState_Idle;
+
+        // パンチが当たる瞬間（0.63〜0.77秒）に、1回だけダメージを与える
+        if (isAttacking && !m_hasHit && m_attackTimer >= 0.63f && m_attackTimer <= 0.77f)
+        {
+            m_hasHit = true;
+            OutputDebugStringA("Enemy punch hit!\n");
+            m_player->TakeDamage(25);
+        }
+    }
+    else if (distance <= detectionRange)
+    {
+        // 追跡
+        m_attackTimer = 0.0f;
+        m_hasHit = false;
         direction.Normalize();
         m_moveSpeed = direction * m_moveSpeedValue;
-
-        // 歩行アニメーション
         m_animationState = enAnimationState_Walk;
     }
     else
     {
-        // 移動停止
+        // 待機
+        m_attackTimer = 0.0f;
+        m_hasHit = false;
         m_moveSpeed = Vector3(0.0f, 0.0f, 0.0f);
-
-        // 待機アニメーション
         m_animationState = enAnimationState_Idle;
     }
 
     m_position = m_characterController.Execute(m_moveSpeed, 1.0f / 60.0f);
-    
+
     Vector3 modelPosition = m_position;
     modelPosition.y += 75.0f;
 
@@ -202,7 +236,10 @@ void Enemy::TakeDamage(int damage)
         se->SetVolume(3.5f);
         se->Play(false);
 
-        DeleteGO(this);
+        // 死亡アニメーションを始める
+        m_isDead = true;
+        m_moveSpeed = Vector3(0.0f, 0.0f, 0.0f);
+        m_animationState = enAnimationState_Death;
         return;
     }
 

@@ -99,8 +99,11 @@ void EnemyBullet::Update()
     Vector3 newPosition =
         m_position + m_direction * m_speed * deltaTime;
 
-    // プレイヤーとの当たり判定
-    Vector3 toPlayer = m_player->position - oldPosition;
+    // プレイヤーとの当たり判定（体の中心を基準にする）
+    Vector3 playerCenter = m_player->position;
+    playerCenter.y += 60.0f;   // 体の中心の高さ（Boss.cpp の target.y += 60.0f と同じ値にする）
+
+    Vector3 toPlayer = playerCenter - oldPosition;
     Vector3 move = newPosition - oldPosition;
 
     float moveLengthSq = move.Dot(move);
@@ -116,8 +119,8 @@ void EnemyBullet::Update()
 
     Vector3 closestPosition = oldPosition + move * t;
 
-    // プレイヤーのカプセル半径125 + 弾の半径10
-    if ((m_player->position - closestPosition).Length() < 50.0f)
+    // 判定の半径（体の大きさ＋弾の半径）
+    if ((playerCenter - closestPosition).Length() < 80.0f)
     {
         // 被弾SEを再生
         SoundSource* se = NewGO<SoundSource>(0);

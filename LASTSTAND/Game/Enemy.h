@@ -70,7 +70,7 @@ protected:
     SpriteRender m_hpBarRender;
 
     // HP表示位置
-    Vector3 m_hpFontPosition = Vector3(-250.0f,500.0f, 0.0f);
+    Vector3 m_hpFontPosition = Vector3(-250.0f, 500.0f, 0.0f);
 
     // HP表示の名前
     const wchar_t* m_hpLabel = L"ENEMY HP";
@@ -80,9 +80,14 @@ protected:
 
     Player* m_player = nullptr;
 
-    float m_moveSpeedValue = 150.0f;
+    float m_moveSpeedValue = 123.0f;   // 歩きのアニメーションに合わせた速さ
 
     // HP
     int m_hp = 100;
     int m_maxHp = 100;
+
+    bool  m_isDead = false;       // 死亡中か
+    float m_deathTimer = 0.0f;    // 死亡アニメーションの経過時間
+    float m_attackTimer = 0.0f;   // 攻撃の経過時間
+    bool  m_hasHit = false;       // 今回の攻撃でダメージを与えたか
 };
