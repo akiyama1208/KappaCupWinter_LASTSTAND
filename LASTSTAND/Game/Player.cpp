@@ -10,12 +10,55 @@
 #include <stdio.h>
 #include <Windows.h>
 
+namespace
+{
+	const float MUZZLE_HEIGHT = 110.0f;		// 弾の発射位置の高さ
+	const float MUZZLE_HEIGHT_CROUCH = 75.0f;	// しゃがみ中の弾の発射位置の高さ
+	const float CROUCH_MOVE_SPEED = 200.0f;	// しゃがみ中の移動速度（走れない）
+	const float MUZZLE_FORWARD = 90.0f;		// 弾の発射位置の前方距離
+	const float HIT_ANIM_TIME = 0.6f;		// 被弾アニメーションの長さ
+	const float HEAVY_HIT_TIME = 4.2f;		// 倒れて起き上がるまでの時間（アニメーションの長さ）
+}
+
 Player::Player()
 {
 	//モデルを読み込む
-	m_modelRender.Init("Assets/modelData/navy_soldier_tkm/norml.tkm");
+	// アニメーションクリップをロードする
+	m_animationClips[enPlayerClip_Idle].Load("Assets/animData/player_idle.tka");
+	m_animationClips[enPlayerClip_Idle].SetLoopFlag(true);
+	m_animationClips[enPlayerClip_AimIdle].Load("Assets/animData/player_aim_idle.tka");
+	m_animationClips[enPlayerClip_AimIdle].SetLoopFlag(true);
+	m_animationClips[enPlayerClip_Walk].Load("Assets/animData/player_walk.tka");
+	m_animationClips[enPlayerClip_Walk].SetLoopFlag(true);
+	m_animationClips[enPlayerClip_Run].Load("Assets/animData/player_run.tka");
+	m_animationClips[enPlayerClip_Run].SetLoopFlag(true);
+	m_animationClips[enPlayerClip_RunFire].Load("Assets/animData/player_run_fire.tka");
+	m_animationClips[enPlayerClip_RunFire].SetLoopFlag(true);
+	m_animationClips[enPlayerClip_FireHip].Load("Assets/animData/player_fire_hip.tka");
+	m_animationClips[enPlayerClip_FireHip].SetLoopFlag(true);
+	m_animationClips[enPlayerClip_FireAim].Load("Assets/animData/player_fire_aim.tka");
+	m_animationClips[enPlayerClip_FireAim].SetLoopFlag(true);
+	m_animationClips[enPlayerClip_Reload].Load("Assets/animData/player_reload.tka");
+	m_animationClips[enPlayerClip_Reload].SetLoopFlag(false);
+	m_animationClips[enPlayerClip_Hit].Load("Assets/animData/player_hit.tka");
+	m_animationClips[enPlayerClip_Hit].SetLoopFlag(false);
+	m_animationClips[enPlayerClip_CrouchIdle].Load("Assets/animData/player_crouch_idle.tka");
+	m_animationClips[enPlayerClip_CrouchIdle].SetLoopFlag(true);
+	m_animationClips[enPlayerClip_CrouchWalk].Load("Assets/animData/player_crouch_walk.tka");
+	m_animationClips[enPlayerClip_CrouchWalk].SetLoopFlag(true);
+	m_animationClips[enPlayerClip_HitHeavy].Load("Assets/animData/player_hit_heavy.tka");
+	m_animationClips[enPlayerClip_HitHeavy].SetLoopFlag(false);
+	m_animationClips[enPlayerClip_Death].Load("Assets/animData/player_death.tka");
+	m_animationClips[enPlayerClip_Death].SetLoopFlag(false);
+
+	// 銃つきのスキンモデル（このモデルはY軸が上）
+	m_modelRender.Init("Assets/modelData/navy_player/navy_soldier_gun.tkm",
+		m_animationClips, enPlayerClip_Num, enModelUpAxisY);
 	// 初期位置
 	position = Vector3(150.0f, 0.0f, 0.0f);
+	// 最初は進行方向（+X）を向く
+	rotation.SetRotationYFromDirectionXZ(Vector3(1.0f, 0.0f, 0.0f));
+	m_modelRender.SetRotation(rotation);
 	//キャラコンを初期化する
 	characterController.Init(40.0f, 75.0f, position);
 	// 弾数表示の位置
@@ -35,9 +78,6 @@ Player::Player()
 	m_hpBarRender.SetPosition(Vector3(-900.0f, 480.0f, 0.0f));
 	// HPバーを緑色にする
 	m_hpBarRender.SetMulColor(Vector4(0.0f, 1.0f, 0.0f, 1.0f));
-
-	// 銃のモデルを読み込む
-	m_gunModelRender.Init("Assets/modelData/gun/ARGun.tkm");
 }
 
 bool Player::Start()
@@ -68,11 +108,27 @@ void Player::Update()
 	// ゲームオーバーならプレイヤーの処理を停止
 	if (m_isGameOver)
 	{
+		// 死亡アニメーションだけ再生する
+		m_deathTimer += 1.0f / 60.0f;
+
+		// HPバーを空にする
+		m_hpBarRender.SetScale(Vector3(0.001f, 1.0f, 1.0f));
+		m_hpBarBackRender.Update();
+		m_hpBarRender.Update();
+
+		m_modelRender.PlayAnimation(enPlayerClip_Death);
+		m_modelRender.Update();
 		return;
 	}
 
 	// マウスの右クリック判定
 	m_isAiming = (GetAsyncKeyState(VK_RBUTTON) & 0x8000) != 0;
+
+	// 左Ctrlキーを押している間しゃがむ（地上にいて、倒れていないときだけ）
+	m_isCrouching =
+		(GetAsyncKeyState(VK_LCONTROL) & 0x8000) != 0 &&
+		characterController.IsOnGround() &&
+		m_heavyHitTimer <= 0.0f;
 
 	// 照準の表示・非表示
 	if (m_aim != nullptr)
@@ -88,8 +144,6 @@ void Player::Update()
 		m_invincibleTimer -= 1.0f / 60.0f;
 	}
 
-	// 敵との接触判定
-	//CheckEnemyCollision();
 	//回転処理
 	Rotation();
 	// 射撃間隔を更新
@@ -156,17 +210,74 @@ void Player::Update()
 	m_hpBarBackRender.Update();
 	m_hpBarRender.Update();
 
-	// 銃の位置をプレイヤーに合わせる
-	Vector3 gunPosition = position;
-	gunPosition.x += 20.0f;
-	gunPosition.y += 100.0f;
+	// 射撃・被弾アニメーションの残り時間を減らす
+	if (m_fireAnimTimer > 0.0f)
+	{
+		m_fireAnimTimer -= 1.0f / 60.0f;
+	}
+	if (m_hitAnimTimer > 0.0f)
+	{
+		m_hitAnimTimer -= 1.0f / 60.0f;
+	}
+	if (m_heavyHitTimer > 0.0f)
+	{
+		m_heavyHitTimer -= 1.0f / 60.0f;
+	}
 
-	m_gunModelRender.SetPosition(gunPosition);
-	m_gunModelRender.SetRotation(rotation);
-	m_gunModelRender.Update();
+	// 状態に合わせてアニメーションを再生
+	PlayAnimationByState();
 
 	//絵描きさんの更新処理
 	m_modelRender.Update();
+}
+
+void Player::PlayAnimationByState()
+{
+	bool isMoving = fabsf(moveSpeed.x) >= 0.001f || fabsf(moveSpeed.z) >= 0.001f;
+	int clip = enPlayerClip_Idle;
+
+	if (m_heavyHitTimer > 0.0f)
+	{
+		clip = enPlayerClip_HitHeavy;
+	}
+	else if (m_isReloading)
+	{
+		clip = enPlayerClip_Reload;
+	}
+	else if (m_hitAnimTimer > 0.0f)
+	{
+		clip = enPlayerClip_Hit;
+	}
+	else if (m_isCrouching)
+	{
+		// しゃがみ中は射撃中もしゃがみの構えのまま
+		clip = isMoving ? enPlayerClip_CrouchWalk : enPlayerClip_CrouchIdle;
+	}
+	else if (m_fireAnimTimer > 0.0f)
+	{
+		if (isMoving)
+		{
+			clip = enPlayerClip_RunFire;
+		}
+		else if (m_isAiming)
+		{
+			clip = enPlayerClip_FireAim;
+		}
+		else
+		{
+			clip = enPlayerClip_FireHip;
+		}
+	}
+	else if (isMoving)
+	{
+		clip = m_isDash ? enPlayerClip_Run : enPlayerClip_Walk;
+	}
+	else if (m_isAiming)
+	{
+		clip = enPlayerClip_AimIdle;
+	}
+
+	m_modelRender.PlayAnimation(clip);
 }
 
 void Player::Move()
@@ -189,12 +300,29 @@ void Player::Move()
 
 	// 移動速度
 	float speed = 400.0f;
+	m_isDash = false;
 
 	// ダッシュ（コントローラーBボタンまたは左Shiftキー）
 	if (g_pad[0]->IsPress(enButtonB) ||
 		(GetAsyncKeyState(VK_LSHIFT) & 0x8000))
 	{
 		speed = 800.0f;
+		m_isDash = true;
+	}
+
+	// しゃがみ中は移動速度を落とす
+	if (m_isCrouching)
+	{
+		speed = CROUCH_MOVE_SPEED;
+		m_isDash = false;
+	}
+
+	// 倒れている間・リロード中は歩いたり走ったりできない
+	if (m_heavyHitTimer > 0.0f || m_isReloading)
+	{
+		stickL.x = 0.0f;
+		stickL.y = 0.0f;
+		m_isDash = false;
 	}
 
 	// スティック入力を移動速度に変換
@@ -213,7 +341,10 @@ void Player::Move()
 		if (g_pad[0]->IsTrigger(enButtonA))
 		{
 			//ジャンプさせる
-			moveSpeed.y = 350.0f;
+			if (m_heavyHitTimer <= 0.0f && !m_isCrouching)
+			{
+				moveSpeed.y = 350.0f;
+			}
 		}
 	}
 	//地面に付いていなかったら
@@ -241,12 +372,6 @@ void Player::Rotation()
 
 		rotation.SetRotationYFromDirectionXZ(direction);
 
-		// モデルの向きを-90度補正
-		Quaternion correction;
-		correction.SetRotationDeg(Vector3::AxisY, -90.0f);
-
-		rotation = rotation * correction;
-
 		m_modelRender.SetRotation(rotation);
 	}
 	else if (fabsf(moveSpeed.x) >= 0.001f ||
@@ -254,12 +379,6 @@ void Player::Rotation()
 	{
 		// 通常時は移動方向を向く
 		rotation.SetRotationYFromDirectionXZ(moveSpeed);
-
-		// モデルの向きを-90度補正
-		Quaternion correction;
-		correction.SetRotationDeg(Vector3::AxisY, -90.0f);
-
-		rotation = rotation * correction;
 
 		m_modelRender.SetRotation(rotation);
 	}
@@ -293,6 +412,12 @@ void Player::ManageState()
 
 void Player::Shoot()
 {
+	// 倒れている間は撃てない
+	if (m_heavyHitTimer > 0.0f)
+	{
+		return;
+	}
+
 	// リロード中は射撃できない
 	if (m_isReloading)
 	{
@@ -321,20 +446,22 @@ void Player::Shoot()
 
 	// 次の射撃まで0.2秒待つ
 	m_shootCooldown = 0.2f;
+	// 射撃アニメーションを少しの間続ける
+	m_fireAnimTimer = 0.3f;
 
 	// 弾数を1発消費
 	m_ammo--;
 
 	// 銃口の位置（プレイヤーの向きの前方）
 	Vector3 forward;
-	forward.Set(1.0f, 0.0f, 0.0f);
+	forward.Set(0.0f, 0.0f, 1.0f);
 	rotation.Apply(forward);
 	forward.y = 0.0f;
 	forward.Normalize();
 
 	Vector3 bulletPosition = position;
-	bulletPosition.y += 60.0f;
-	bulletPosition += forward * 100.0f;
+	bulletPosition.y += m_isCrouching ? MUZZLE_HEIGHT_CROUCH : MUZZLE_HEIGHT;
+	bulletPosition += forward * MUZZLE_FORWARD;
 
 	// 弾の発射方向
 	Vector3 direction;
@@ -404,6 +531,12 @@ void Player::RecoverAmmo(int amount)
 
 void Player::Reload()
 {
+	// 倒れている間はリロードできない
+	if (m_heavyHitTimer > 0.0f)
+	{
+		return;
+	}
+
 	// RキーまたはYボタンでリロード
 	bool isReloadButton =
 		(GetAsyncKeyState('R') & 0x8000) ||
@@ -456,25 +589,21 @@ void Player::UpdateReload()
 	}
 }
 
-void Player::CheckEnemyCollision()
+void Player::Heal(int amount)
 {
-	Enemy* enemy = FindGO<Enemy>("enemy");
-
-	if (enemy == nullptr)
+	if (m_isGameOver)
 	{
 		return;
 	}
 
-	Vector3 distance = enemy->GetPosition() - position;
-	distance.y = 0.0f;
-
-	if (distance.Length() < 300.0f)
+	m_hp += amount;
+	if (m_hp > m_maxHp)
 	{
-		TakeDamage(25);
+		m_hp = m_maxHp;
 	}
 }
 
-void Player::TakeDamage(int damage)
+void Player::TakeDamage(int damage, float invincibleTime, bool isHeavy)
 {
 	// ゲームオーバーならダメージを受けない
 	if (m_isGameOver)
@@ -499,8 +628,26 @@ void Player::TakeDamage(int damage)
 	}
 	else
 	{
-		// 1秒間無敵にする
-		m_invincibleTimer = 1.0f;
+		// 命中後、指定した時間だけ無敵にする（通常は1秒）
+		m_invincibleTimer = invincibleTime;
+
+		if (isHeavy)
+		{
+			// 大ダメージ：倒れて起き上がるまで操作不能。起き上がるまで無敵にする
+			m_heavyHitTimer = HEAVY_HIT_TIME;
+			m_isReloading = false;
+			m_fireAnimTimer = 0.0f;
+			m_hitAnimTimer = 0.0f;
+			if (m_invincibleTimer < HEAVY_HIT_TIME + 0.3f)
+			{
+				m_invincibleTimer = HEAVY_HIT_TIME + 0.3f;
+			}
+		}
+		// 無敵時間のある被弾だけ被弾アニメーションを再生する（連続ヒットで固まらないように）
+		else if (invincibleTime > 0.0f)
+		{
+			m_hitAnimTimer = HIT_ANIM_TIME;
+		}
 	}
 
 	// ゲームオーバー表示用ログ
@@ -513,9 +660,6 @@ void Player::TakeDamage(int damage)
 void Player::Render(RenderContext& rc)
 {
 	m_modelRender.Draw(rc);
-
-	// 銃を描画
-	m_gunModelRender.Draw(rc);
 
 	// 弾数を描画
 	m_ammoFontRender.Draw(rc);
