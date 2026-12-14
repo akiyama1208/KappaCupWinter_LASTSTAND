@@ -20,17 +20,17 @@ private:
     void UpdateHpBar();
     void CheckStagger();               // 被弾でよろめく
     void StartStagger(float duration); // よろめきを始める
-    void StartShooting();              // 肩の銃口からの連射を始める
-    void UpdateShooting();             // 連射の進行（弾を出すタイミング）
-    void FireShoulderGun(bool isLeft); // 銃口から弾を1発出す
+    void FireShoulderGun(bool isLeft, int damage, float invincibleTime); // 銃口から弾を1発出す
 
     enum EnBossClip
     {
         enBossClip_Idle,
         enBossClip_Walk,
-        enBossClip_Attack,
+        enBossClip_Attack,      // 通常射撃（1発）
         enBossClip_Hit,
         enBossClip_Death,
+        enBossClip_Barrage,     // 連射（3発）
+        enBossClip_Slam,        // 範囲攻撃
         enBossClip_WalkBack,
         enBossClip_WalkLeft,
         enBossClip_WalkRight,
@@ -49,15 +49,53 @@ private:
 
     EnemyBulletPool* m_enemyBulletPool = nullptr;
 
-    // 遠距離攻撃（肩の銃口から3発）
-    float m_shootTimer = 0.0f;
-    float m_attackInterval = 2.5f;
-    float m_attackRange = 2500.0f;
-    bool  m_isShooting = false;
-    float m_shootElapsed = 0.0f;
+    // ---- 遠距離・範囲攻撃 ----
+    enum EnAttackType
+    {
+        enAttack_None,
+        enAttack_Normal,    // 通常射撃
+        enAttack_Barrage,   // 連射
+        enAttack_Slam,      // 範囲攻撃
+    };
+
+    void StartAttack(EnAttackType type);
+    void UpdateAttack();
+    EnAttackType ChooseAttack(float distance);
+
+    EnAttackType m_attackType = enAttack_None;   // 攻撃中の種類
+    float m_attackElapsed = 0.0f;                // 攻撃開始からの経過時間
+    int   m_attackCount = 0;                     // 射撃の切り替え用
     int   m_shotIndex = 0;
+
+    float m_shootTimer = 0.0f;
+    float m_attackInterval = 2.5f;               // 攻撃と攻撃の間隔
+    float m_attackRange = 2500.0f;               // この距離以内で攻撃する
+
+    // 通常射撃（1発）
+    float m_normalShotTime = 0.80f;
+    float m_normalDuration = 1.73f;
+    bool  m_normalSideLeft = true;               // 次に撃つ肩
+
+    // 連射（3発）
     float m_shotTimes[3] = { 0.70f, 1.10f, 1.50f };
-    float m_shootDuration = 2.6f;
+    float m_barrageDuration = 2.6f;
+
+    // 範囲攻撃
+    float m_slamImpactTime = 2.37f;              // 着地して衝撃が出る時間
+    float m_slamDuration = 4.6f;
+    float m_slamRange = 1800.0f;                 // この距離以内なら範囲攻撃を選ぶ
+    float m_slamRadius = 500.0f;                 // 着地点から衝撃の届く範囲
+    float m_slamTakeoffTime = 0.93f;             // 踏み切る時間
+    float m_slamMaxDistance = 1500.0f;           // 1回で飛ぶ最大距離
+    float m_slamStopDistance = 150.0f;           // プレイヤーの手前でこの距離だけ余して着地する
+    Vector3 m_slamDirection;                     // 飛ぶ向き
+    float m_slamSpeed = 0.0f;                    // 空中の水平速度
+    bool  m_slamLaunched = false;                // 踏み切りの向きを決めたか
+    int   m_slamDamage = 30;
+    float m_slamCooldown = 8.0f;
+    float m_slamCooldownTimer = 0.0f;
+    bool  m_hasSlamHit = false;
+
     Vector3 m_muzzleLeft = Vector3(67.8f, 256.9f, 20.2f);
     Vector3 m_muzzleRight = Vector3(-67.0f, 257.8f, 20.0f);
 
@@ -71,16 +109,6 @@ private:
 
     // 死亡
     float m_deathDuration = 8.6f;
-
-    // 突進攻撃
-    float m_chargeTimer = 0.0f;
-    float m_chargeInterval = 5.0f;
-    float m_chargeDuration = 1.0f;
-    float m_chargeElapsed = 0.0f;
-
-    bool m_isCharging = false;
-    bool m_hasHitPlayer = false;
-    Vector3 m_chargeDirection;
 
     // 近距離攻撃
     float m_meleeTimer = 0.0f;

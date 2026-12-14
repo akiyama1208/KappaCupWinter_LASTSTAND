@@ -1,6 +1,7 @@
 #include "stdafx.h"
 #include "Boss.h"
 #include "Player.h"
+#include "Damage.h"
 #include "EnemyBulletPool.h"
 #include "sound/SoundSource.h"
 
@@ -12,6 +13,7 @@ bool Boss::Start()
     m_lastHp = m_hp;
 
     // HP表示
+    m_slamDamage = Damage::BOSS_SLAM;
     m_hpLabel = L"BOSS HP";
     m_hpFontPosition = Vector3(-250.0f, 450.0f, 0.0f);
 
@@ -28,7 +30,7 @@ bool Boss::Start()
     m_hpBarRender.SetMulColor(Vector4(1.0f, 0.0f, 0.0f, 1.0f));
 
     // 初期位置
-    m_position = Vector3(15000.0f, 0.0f, 50.0f);
+    m_position = Vector3(15600.0f, 0.0f, 50.0f);
     m_moveSpeed = Vector3(0.0f, 0.0f, 0.0f);
 
     // 通常移動速度（歩きのアニメーションで足が滑らない速さ）
@@ -48,6 +50,10 @@ bool Boss::Start()
     m_bossClips[enBossClip_Walk].SetLoopFlag(true);
     m_bossClips[enBossClip_Attack].Load("Assets/animData/boss_attack.tka");
     m_bossClips[enBossClip_Attack].SetLoopFlag(false);
+    m_bossClips[enBossClip_Barrage].Load("Assets/animData/boss_barrage.tka");
+    m_bossClips[enBossClip_Barrage].SetLoopFlag(false);
+    m_bossClips[enBossClip_Slam].Load("Assets/animData/boss_slam.tka");
+    m_bossClips[enBossClip_Slam].SetLoopFlag(false);
     m_bossClips[enBossClip_Hit].Load("Assets/animData/boss_hit.tka");
     m_bossClips[enBossClip_Hit].SetLoopFlag(false);
     m_bossClips[enBossClip_Death].Load("Assets/animData/boss_death.tka");
@@ -120,26 +126,21 @@ void Boss::Update()
 
     if (!m_isDead && !m_isStaggering)
     {
-        // 突進中の接触判定
-        if (m_isCharging && !m_hasHitPlayer)
-        {
-            Vector3 distance = m_player->position - m_position;
-            distance.y = 0.0f;
-
-            if (distance.Length() < 350.0f)
-            {
-                m_player->TakeDamage(25);
-                m_hasHitPlayer = true;
-            }
-        }
-
         // 攻撃
         Attack();
 
         // アニメーションの状態を決める
-        if (m_isShooting)
+        if (m_attackType == enAttack_Normal)
         {
             m_bossState = enBossClip_Attack;
+        }
+        else if (m_attackType == enAttack_Barrage)
+        {
+            m_bossState = enBossClip_Barrage;
+        }
+        else if (m_attackType == enAttack_Slam)
+        {
+            m_bossState = enBossClip_Slam;
         }
         else if (m_moveSpeed.Length() > 1.0f)
         {
@@ -216,14 +217,11 @@ void Boss::CheckStagger()
         if (crossed)
         {
             // 途中の行動は中止して、長くよろめく
-            m_isShooting = false;
-            m_isCharging = false;
-            m_chargeElapsed = 0.0f;
-            m_chargeTimer = 0.0f;
+            m_attackType = enAttack_None;
             m_shootTimer = 0.0f;
             StartStagger(1.9f);
         }
-        else if (!m_isStaggering && !m_isShooting && !m_isCharging &&
+        else if (!m_isStaggering && m_attackType == enAttack_None &&
             m_hitCooldown <= 0.0f)
         {
             StartStagger(0.6f);
@@ -276,51 +274,21 @@ void Boss::Move()
         m_modelRender.SetRotation(m_rotation);
     }
 
-    // 連射中はその場で止まる
-    if (m_isShooting)
+    // 攻撃中：範囲攻撃の空中だけプレイヤーへ向かって移動し、それ以外は止まる
+    if (m_attackType != enAttack_None)
     {
         m_moveSpeed = Vector3(0.0f, 0.0f, 0.0f);
-        return;
-    }
 
-    // 突進中
-    if (m_isCharging)
-    {
-        m_chargeElapsed += deltaTime;
-
-        m_moveSpeed = m_chargeDirection * 500.0f;
-
-        if (m_chargeElapsed >= m_chargeDuration)
+        if (m_attackType == enAttack_Slam &&
+            m_attackElapsed >= m_slamTakeoffTime &&
+            m_attackElapsed < m_slamImpactTime)
         {
-            m_isCharging = false;
-            m_chargeElapsed = 0.0f;
-            m_chargeTimer = 0.0f;
+            m_moveSpeed = m_slamDirection * m_slamSpeed;
+
+            // エリアの外へは出ない
+            LimitMoveToArea();
         }
 
-        // エリアの外へは出ない
-        LimitMoveToArea();
-        return;
-    }
-
-    // 突進タイマー
-    m_chargeTimer += deltaTime;
-
-    // 一定時間経過したら突進
-    // （後退距離より近いときは突進せず、下がることを優先する）
-    if (m_chargeTimer >= m_chargeInterval &&
-        distance >= m_retreatDistance &&
-        distance < 1800.0f)
-    {
-        direction.Normalize();
-
-        m_chargeDirection = direction;
-        m_isCharging = true;
-        m_chargeElapsed = 0.0f;
-        m_hasHitPlayer = false;
-
-        m_moveSpeed = m_chargeDirection * 500.0f;
-
-        LimitMoveToArea();
         return;
     }
 
@@ -365,6 +333,9 @@ void Boss::Attack()
 
     float distance = direction.Length();
 
+    // 範囲攻撃のクールタイム
+    m_slamCooldownTimer -= deltaTime;
+
     // 近距離攻撃
     if (distance < 300.0f)
     {
@@ -372,7 +343,7 @@ void Boss::Attack()
 
         if (m_meleeTimer >= m_meleeInterval)
         {
-            m_player->TakeDamage(35);
+            m_player->TakeDamage(Damage::BOSS_MELEE);
             m_meleeTimer = 0.0f;
         }
     }
@@ -381,64 +352,147 @@ void Boss::Attack()
         m_meleeTimer = 0.0f;
     }
 
-    // 連射中は、その進行だけを行う
-    if (m_isShooting)
+    // 攻撃中は、その進行だけを行う
+    if (m_attackType != enAttack_None)
     {
-        UpdateShooting();
+        UpdateAttack();
         return;
     }
 
-    // 突進中は遠距離攻撃しない
-    if (m_isCharging)
-    {
-        return;
-    }
-
-    // プレイヤーが遠すぎるときは撃たない
+    // プレイヤーが遠すぎるときは攻撃しない
     if (distance > m_attackRange)
     {
         m_shootTimer = 0.0f;
         return;
     }
 
-    // 遠距離攻撃：一定時間ごとに連射を始める
+    // 一定時間ごとに攻撃を選んで始める
     m_shootTimer += deltaTime;
 
     if (m_shootTimer >= m_attackInterval)
     {
         m_shootTimer = 0.0f;
-        StartShooting();
+        StartAttack(ChooseAttack(distance));
     }
 }
 
-// 肩の銃口からの連射を始める
-void Boss::StartShooting()
+// 距離と状況から、次の攻撃を選ぶ
+Boss::EnAttackType Boss::ChooseAttack(float distance)
 {
-    m_isShooting = true;
-    m_shootElapsed = 0.0f;
+    // 近くにいて、クールタイムが終わっていれば範囲攻撃
+    if (distance <= m_slamRange && m_slamCooldownTimer <= 0.0f)
+    {
+        return enAttack_Slam;
+    }
+
+    // それ以外は、通常射撃と連射を交互に出す
+    m_attackCount++;
+
+    if (m_attackCount % 2 == 0)
+    {
+        return enAttack_Barrage;
+    }
+
+    return enAttack_Normal;
+}
+
+// 攻撃を始める
+void Boss::StartAttack(EnAttackType type)
+{
+    m_attackType = type;
+    m_attackElapsed = 0.0f;
     m_shotIndex = 0;
+    m_hasSlamHit = false;
+    m_slamLaunched = false;
+    m_prevBossState = enBossClip_Num;   // 同じアニメでも、必ず頭から再生し直す
+
+    if (type == enAttack_Slam)
+    {
+        m_slamCooldownTimer = m_slamCooldown;
+    }
 }
 
-// 連射の進行：決めた瞬間に弾を出す
-void Boss::UpdateShooting()
+// 攻撃の進行：決めたタイミングで弾や衝撃波を出す
+void Boss::UpdateAttack()
 {
-    m_shootElapsed += 1.0f / 60.0f;
+    m_attackElapsed += 1.0f / 60.0f;
 
-    while (m_shotIndex < 3 && m_shootElapsed >= m_shotTimes[m_shotIndex])
+    if (m_attackType == enAttack_Normal)
     {
-        // 左・右・左の順に撃つ
-        FireShoulderGun(m_shotIndex % 2 == 0);
-        m_shotIndex++;
+        // 通常射撃：1発（左右交互）
+        if (m_shotIndex < 1 && m_attackElapsed >= m_normalShotTime)
+        {
+            FireShoulderGun(m_normalSideLeft, Damage::BOSS_NORMAL_SHOT, 1.0f);
+            m_normalSideLeft = !m_normalSideLeft;
+            m_shotIndex++;
+        }
+
+        if (m_attackElapsed >= m_normalDuration)
+        {
+            m_attackType = enAttack_None;
+        }
     }
-
-    if (m_shootElapsed >= m_shootDuration)
+    else if (m_attackType == enAttack_Barrage)
     {
-        m_isShooting = false;
+        // 連射：左・右・左の順に3発
+        while (m_shotIndex < 3 && m_attackElapsed >= m_shotTimes[m_shotIndex])
+        {
+            FireShoulderGun(m_shotIndex % 2 == 0, Damage::BOSS_BARRAGE_BULLET, 0.0f);
+            m_shotIndex++;
+        }
+
+        if (m_attackElapsed >= m_barrageDuration)
+        {
+            m_attackType = enAttack_None;
+        }
+    }
+    else if (m_attackType == enAttack_Slam)
+    {
+        // 踏み切る瞬間に、プレイヤーの位置へ飛ぶ向きと速さを決める
+        if (!m_slamLaunched && m_attackElapsed >= m_slamTakeoffTime)
+        {
+            m_slamLaunched = true;
+
+            Vector3 toPlayer = m_player->position - m_position;
+            toPlayer.y = 0.0f;
+
+            float jumpDistance = toPlayer.Length() - m_slamStopDistance;
+
+            if (jumpDistance < 0.0f) jumpDistance = 0.0f;
+            if (jumpDistance > m_slamMaxDistance) jumpDistance = m_slamMaxDistance;
+
+            if (toPlayer.Length() > 0.001f)
+            {
+                toPlayer.Normalize();
+            }
+
+            m_slamDirection = toPlayer;
+            m_slamSpeed = jumpDistance / (m_slamImpactTime - m_slamTakeoffTime);
+        }
+
+        // 範囲攻撃：着地の瞬間に、周囲のプレイヤーへ1回だけダメージ
+        if (!m_hasSlamHit && m_attackElapsed >= m_slamImpactTime)
+        {
+            m_hasSlamHit = true;
+
+            Vector3 toPlayer = m_player->position - m_position;
+            toPlayer.y = 0.0f;
+
+            if (toPlayer.Length() <= m_slamRadius)
+            {
+                m_player->TakeDamage(m_slamDamage, 1.0f, true);
+            }
+        }
+
+        if (m_attackElapsed >= m_slamDuration)
+        {
+            m_attackType = enAttack_None;
+        }
     }
 }
 
 // 肩の銃口から弾を1発出す
-void Boss::FireShoulderGun(bool isLeft)
+void Boss::FireShoulderGun(bool isLeft, int damage, float invincibleTime)
 {
     if (m_enemyBulletPool == nullptr)
     {
@@ -456,9 +510,12 @@ void Boss::FireShoulderGun(bool isLeft)
     Vector3 bulletDirection = target - bulletPosition;
     bulletDirection.Normalize();
 
+    // 1回に3発出るので、1発のダメージは小さくする
     m_enemyBulletPool->Shoot(
         bulletPosition,
-        bulletDirection
+        bulletDirection,
+        damage,
+        invincibleTime   // 連射は3発とも当たるように、命中後の無敵時間を0にしている
     );
 
     // 発射SE

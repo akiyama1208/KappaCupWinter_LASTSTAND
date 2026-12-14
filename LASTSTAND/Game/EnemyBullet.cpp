@@ -35,12 +35,17 @@ void EnemyBullet::Init(
 // 弾を使用状態にする
 void EnemyBullet::Activate(
     const Vector3& position,
-    const Vector3& direction)
+    const Vector3& direction,
+    int damage,
+    float invincibleTime)
 {
     m_position = position;
 
     m_direction = direction;
     m_direction.Normalize();
+
+    m_damage = damage;
+    m_invincibleTime = invincibleTime;
 
     m_elapsedTime = 0.0f;
     m_isActive = true;
@@ -128,8 +133,8 @@ void EnemyBullet::Update()
         se->SetVolume(3.5f);
         se->Play(false);
 
-        // プレイヤーに25ダメージ
-        m_player->TakeDamage(25);
+        // プレイヤーにダメージ
+        m_player->TakeDamage(m_damage, m_invincibleTime);
 
         // 弾を未使用状態に戻す
         Deactivate();

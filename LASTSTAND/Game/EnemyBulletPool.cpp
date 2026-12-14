@@ -35,7 +35,9 @@ void EnemyBulletPool::InitBullets()
 // 敵弾を発射
 void EnemyBulletPool::Shoot(
     const Vector3& position,
-    const Vector3& direction)
+    const Vector3& direction,
+    int damage,
+    float invincibleTime)
 {
     for (int i = 0; i < MAX_BULLETS; i++)
     {
@@ -43,7 +45,7 @@ void EnemyBulletPool::Shoot(
         if (m_bullets[i]->IsActive() == false)
         {
             // 弾を再利用
-            m_bullets[i]->Activate(position, direction);
+            m_bullets[i]->Activate(position, direction, damage, invincibleTime);
 
             return;
         }
