@@ -3,89 +3,55 @@
 #include "Player.h"
 #include "EnemyBulletPool.h"
 #include "sound/SoundSource.h"
+#include "Damage.h"
+#include "HealItem.h"
 
 bool Enemy2::Start()
 {
-    // HP
-    m_hp = 150;
-    m_maxHp = 150;
+    m_position = Vector3(6000.0f, 0.0f, 50.0f);
 
-    // 敵2のHP表示位置
-    m_hpFontPosition = Vector3(-250.0f, 500.0f, 0.0f);
-
-    // HP表示名
-    m_hpLabel = L"ENEMY2 HP";
-
-    // HPバーの背景
-    m_hpBarBackRender.Init("Assets/sprite/white.dds", 200.0f, 15.0f);
-    m_hpBarBackRender.SetPivot(Vector2(0.0f, 0.5f));
-    m_hpBarBackRender.SetPosition(Vector3(-30.0f, 480.0f, 0.0f));
-    m_hpBarBackRender.SetMulColor(Vector4(0.3f, 0.3f, 0.3f, 1.0f));
-
-    // HPバー本体
-    m_hpBarRender.Init("Assets/sprite/white.dds", 200.0f, 15.0f);
-    m_hpBarRender.SetPivot(Vector2(0.0f, 0.5f));
-    m_hpBarRender.SetPosition(Vector3(-30.0f, 480.0f, 0.0f));
-    m_hpBarRender.SetMulColor(Vector4(0.0f, 1.0f, 0.0f, 1.0f));
-
-    // 初期位置
-    m_position = Vector3(7000.0f, 0.0f, 50.0f);
-    m_moveSpeed = Vector3(0.0f, 0.0f, 0.0f);
-
-    // プレイヤーを取得
     m_player = FindGO<Player>("player");
-
-    // 敵弾プールを取得
     m_enemyBulletPool = FindGO<EnemyBulletPool>("enemyBulletPool");
 
-    // モデルを読み込む
-    m_modelRender.Init("Assets/modelData/MilitaryDrone_TKM/MilitaryDrone.tkm",nullptr,0,enModelUpAxisY);
-    m_modelRender.SetScale(Vector3(0.5f, 0.5f, 0.5f));
-    
-    m_modelRender.SetPosition(m_position);
+    m_animationClips[enAnimationClip_Idle].Load("Assets/animData/drone_idle.tka");
+    m_animationClips[enAnimationClip_Idle].SetLoopFlag(true);
+    m_animationClips[enAnimationClip_Walk].Load("Assets/animData/drone_walk.tka");
+    m_animationClips[enAnimationClip_Walk].SetLoopFlag(true);
+    m_animationClips[enAnimationClip_Attack].Load("Assets/animData/drone_attack.tka");
+    m_animationClips[enAnimationClip_Attack].SetLoopFlag(false);
+    m_animationClips[enAnimationClip_Death].Load("Assets/animData/drone_death.tka");
+    m_animationClips[enAnimationClip_Death].SetLoopFlag(false);
+    m_animationClips[enAnimationClip_Hit].Load("Assets/animData/drone_hit.tka");
+    m_animationClips[enAnimationClip_Hit].SetLoopFlag(false);
+
+    m_modelRender.Init("Assets/modelData/MilitaryDrone_TKM/MilitaryDrone.tkm",
+        m_animationClips, enAnimationClip_Num, enModelUpAxisY);
+    m_modelRender.SetScale(Vector3(m_modelScale, m_modelScale, m_modelScale));
+    m_modelRender.SetPosition(Vector3(m_position.x, m_position.y + m_modelOffsetY, m_position.z));
     m_modelRender.Update();
 
-    // 当たり判定
-    m_characterController.Init(125.0f, 150.0f, m_position);
+    m_characterController.Init(190.0f * m_modelScale, 620.0f * m_modelScale, m_position);
+
+    m_hpBarBackRender.Init("Assets/sprite/white.dds", 200.0f, 15.0f);
+    m_hpBarBackRender.SetPivot(Vector2(0.0f, 0.5f));
+    m_hpBarBackRender.SetPosition(Vector3(-50.0f, 480.0f, 0.0f));
+    m_hpBarBackRender.SetMulColor(Vector4(0.3f, 0.3f, 0.3f, 1.0f));
+
+    m_hpBarRender.Init("Assets/sprite/white.dds", 200.0f, 15.0f);
+    m_hpBarRender.SetPivot(Vector2(0.0f, 0.5f));
+    m_hpBarRender.SetPosition(Vector3(-50.0f, 480.0f, 0.0f));
+    m_hpBarRender.SetMulColor(Vector4(0.0f, 1.0f, 0.0f, 1.0f));
 
     return true;
 }
 
 void Enemy2::Update()
 {
-    // 倒されたらすぐ消す
-    if (m_isDead)
-    {
-        DeleteGO(this);
-        return;
-    }
+    const float deltaTime = 1.0f / 60.0f;
 
-    if (m_player == nullptr)
-    {
-        return;
-    }
-
-    if (m_player->IsGameOver())
-    {
-        return;
-    }
-
-    Move();
-    Attack();
-
-    m_position = m_characterController.Execute(m_moveSpeed,1.0f / 60.0f);
-
-    m_modelRender.SetPosition(m_position);
-    m_modelRender.Update();
-
-    // HPバーの長さを更新
     float hpRate = (float)m_hp / m_maxHp;
+    m_hpBarRender.SetScale(Vector3(hpRate, 1.0f, 1.0f));
 
-    m_hpBarRender.SetScale(
-        Vector3(hpRate, 1.0f, 1.0f)
-    );
-
-    // HP残量に応じて色を変更
     if (hpRate > 0.5f)
     {
         m_hpBarRender.SetMulColor(Vector4(0.0f, 1.0f, 0.0f, 1.0f));
@@ -101,79 +67,210 @@ void Enemy2::Update()
 
     m_hpBarBackRender.Update();
     m_hpBarRender.Update();
-}
 
-void Enemy2::Move()
-{
-    // プレイヤーとの方向を計算
+    // 倒されたら死亡アニメーションを最後まで再生してから消す
+    if (m_isDead)
+    {
+        m_deathTimer += deltaTime;
+        m_animationState = enAnimationState_Death;
+        PlayAnimation();
+        m_modelRender.Update();
+
+        if (m_deathTimer >= m_deathTime)
+        {
+            // 倒れ終わったら、確率で回復アイテムを落とす
+            HealItem::TrySpawn(m_position);
+            DeleteGO(this);
+        }
+        return;
+    }
+
+    if (m_player == nullptr || m_player->IsGameOver())
+    {
+        return;
+    }
+
     Vector3 direction = m_player->position - m_position;
     direction.y = 0.0f;
-
     float distance = direction.Length();
 
-    // プレイヤーの方向を向く
+    // プレイヤーの方を向く
     if (distance > 0.001f)
     {
         Vector3 normalizedDirection = direction;
         normalizedDirection.Normalize();
-
-        Quaternion rotation;
-        rotation.SetRotationYFromDirectionXZ(normalizedDirection);
-
-        m_modelRender.SetRotation(rotation);
+        m_rotation.SetRotationYFromDirectionXZ(normalizedDirection);
+        m_modelRender.SetRotation(m_rotation);
     }
-    
-    if (distance < 1500.0f)
+
+    if (m_isHit)
     {
-        // 近すぎる場合は後退
+        m_hitTimer += deltaTime;
+        if (m_hitTimer >= m_hitTime)
+        {
+            m_isHit = false;
+            m_hitTimer = 0.0f;
+        }
+    }
+
+    if (m_isHit)
+    {
+        // 被弾中：その場で止まり、攻撃は中断する
+        m_moveSpeed = Vector3::Zero;
+        m_animationState = enAnimationState_Hit;
+    }
+    else if (distance < m_retreatDistance)
+    {
+        // 近すぎるのでプレイヤーから離れる
+        Vector3 away = m_position - m_player->position;
+        away.y = 0.0f;
+        away.Normalize();
+        m_moveSpeed = away * m_retreatSpeed;
+        m_animationState = enAnimationState_Walk;
+    }
+    else if (distance <= m_attackRange)
+    {
+        // ちょうどよい距離なので止まって撃つ
+        m_moveSpeed = Vector3::Zero;
+        m_animationState = enAnimationState_Attack;
+    }
+    else if (distance <= m_detectionRange)
+    {
+        // 遠いので射程まで近づく
         direction.Normalize();
-        m_moveSpeed = direction * -m_moveSpeedValue;
+        m_moveSpeed = direction * m_moveSpeedValue;
+        m_animationState = enAnimationState_Walk;
     }
     else
     {
-        // 遠い場合は停止
-        m_moveSpeed = Vector3(0.0f, 0.0f, 0.0f);
+        m_moveSpeed = Vector3::Zero;
+        m_animationState = enAnimationState_Idle;
     }
+
+    // 攻撃：アニメ開始から一定時間後に頭の銃口から1発
+    if (m_animationState == enAnimationState_Attack)
+    {
+        m_attackTimer += deltaTime;
+
+        if (m_attackTimer >= m_attackInterval)
+        {
+            m_attackTimer = 0.0f;
+            m_attackElapsed = 0.0f;
+            m_hasShot = false;
+            m_previousAnimationState = -1;   // 攻撃アニメを最初から再生し直す
+        }
+
+        m_attackElapsed += deltaTime;
+
+        if (!m_hasShot && m_attackElapsed >= m_shootDelay)
+        {
+            Shoot();
+            m_hasShot = true;
+        }
+    }
+    else
+    {
+        m_attackTimer = m_attackInterval;
+        m_attackElapsed = 0.0f;
+        m_hasShot = false;
+    }
+
+    m_position = m_characterController.Execute(m_moveSpeed, deltaTime);
+
+    m_modelRender.SetPosition(Vector3(m_position.x, m_position.y + m_modelOffsetY, m_position.z));
+    PlayAnimation();
+    m_modelRender.Update();
 }
 
-void Enemy2::Attack()
+void Enemy2::PlayAnimation()
 {
-    // 敵弾プールがなければ攻撃しない
+    if (m_animationState == m_previousAnimationState)
+    {
+        return;
+    }
+
+    switch (m_animationState)
+    {
+    case enAnimationState_Idle:   m_modelRender.PlayAnimation(enAnimationClip_Idle);   break;
+    case enAnimationState_Walk:   m_modelRender.PlayAnimation(enAnimationClip_Walk);   break;
+    case enAnimationState_Attack: m_modelRender.PlayAnimation(enAnimationClip_Attack); break;
+    case enAnimationState_Death:  m_modelRender.PlayAnimation(enAnimationClip_Death);  break;
+    case enAnimationState_Hit:    m_modelRender.PlayAnimation(enAnimationClip_Hit);    break;
+    }
+
+    m_previousAnimationState = m_animationState;
+}
+
+// 頭の銃口（モデル座標 0, 902, 173）をワールド座標にする
+Vector3 Enemy2::GetMuzzlePosition() const
+{
+    Vector3 local(0.0f, 902.0f * m_modelScale, 173.0f * m_modelScale);
+    Quaternion rot = m_rotation;
+    rot.Apply(local);
+    return Vector3(m_position.x, m_position.y + m_modelOffsetY, m_position.z) + local;
+}
+
+void Enemy2::Shoot()
+{
     if (m_enemyBulletPool == nullptr)
     {
         return;
     }
 
-    const float deltaTime = 1.0f / 60.0f;
+    Vector3 muzzle = GetMuzzlePosition();
+    Vector3 bulletDirection = m_player->position - muzzle;
+    bulletDirection.Normalize();
 
-    // 攻撃タイマー
-    m_attackTimer += deltaTime;
+    m_enemyBulletPool->Shoot(muzzle, bulletDirection, Damage::ENEMY2_BULLET);
 
-    if (m_attackTimer < m_attackInterval)
-    {
-        return;
-    }
-
-    // タイマーをリセット
-    m_attackTimer = 0.0f;
-
-    // 弾の発射位置
-    Vector3 bulletPosition = m_position;
-    bulletPosition.y += 100.0f;
-
-    // 発射位置からプレイヤーへの方向
-    Vector3 direction = m_player->position - bulletPosition;
-    direction.Normalize();
-
-    // 敵弾を発射
-    m_enemyBulletPool->Shoot(
-        bulletPosition,
-        direction
-    );
-
-    // 発射SEを再生
     SoundSource* se = NewGO<SoundSource>(0);
     se->Init(4);
     se->SetVolume(3.5f);
     se->Play(false);
+}
+
+void Enemy2::Render(RenderContext& rc)
+{
+    m_modelRender.Draw(rc);
+
+    m_hpFontRender.SetPosition(m_hpFontPosition);
+    m_hpFontRender.SetText(m_hpLabel);
+    m_hpFontRender.Draw(rc);
+
+    m_hpBarBackRender.Draw(rc);
+    m_hpBarRender.Draw(rc);
+}
+
+void Enemy2::TakeDamage(int damage)
+{
+    if (m_hp <= 0)
+    {
+        return;
+    }
+
+    m_hp -= damage;
+
+    if (m_hp <= 0)
+    {
+        m_hp = 0;
+
+        SoundSource* se = NewGO<SoundSource>(0);
+        se->Init(6);
+        se->SetVolume(3.5f);
+        se->Play(false);
+
+        m_isDead = true;
+        m_isHit = false;
+        m_deathTimer = 0.0f;
+        m_moveSpeed = Vector3::Zero;
+        m_animationState = enAnimationState_Death;
+        m_previousAnimationState = -1;
+        return;
+    }
+
+    if (!m_isHit)
+    {
+        m_isHit = true;
+        m_hitTimer = 0.0f;
+    }
 }

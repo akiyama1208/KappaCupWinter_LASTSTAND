@@ -2,6 +2,8 @@
 #include "Enemy.h"
 #include "Player.h"
 #include "sound/SoundSource.h"
+#include "Damage.h"
+#include "HealItem.h"
 
 bool Enemy::Start()
 {
@@ -20,6 +22,8 @@ bool Enemy::Start()
     m_animationClips[enAnimationClip_Attack].SetLoopFlag(false);
     m_animationClips[enAnimationClip_Death].Load("Assets/animData/enemy1_death.tka");
     m_animationClips[enAnimationClip_Death].SetLoopFlag(false);
+    m_animationClips[enAnimationClip_Hit].Load("Assets/animData/enemy1_hit.tka");
+    m_animationClips[enAnimationClip_Hit].SetLoopFlag(false);
 
     // 敵モデルを読み込む
     m_modelRender.Init("Assets/modelData/robot_start_TKM/robot_start.tkm", m_animationClips, enAnimationClip_Num, enModelUpAxisY);
@@ -79,6 +83,8 @@ void Enemy::Update()
         m_modelRender.Update();
         if (m_deathTimer >= 4.6f)   // 死亡アニメーションの長さ
         {
+            // 倒れ終わったら、確率で回復アイテムを落とす
+            HealItem::TrySpawn(m_position);
             DeleteGO(this);
         }
         return;
@@ -119,8 +125,28 @@ void Enemy::Update()
     float attackRange = 175.0f;    // 攻撃する距離
     float attackTime = 2.6f;      // 攻撃アニメーションの長さ（秒）
     float attackWait = 0.5f;      // 攻撃と攻撃の間の待ち時間（秒）
+    float hitTime = 1.43f;        // 被弾アニメーションの長さ（秒）
 
-    if (distance <= attackRange)
+    // 被弾アニメーションの経過時間
+    if (m_isHit)
+    {
+        m_hitTimer += 1.0f / 60.0f;
+        if (m_hitTimer >= hitTime)
+        {
+            m_isHit = false;
+            m_hitTimer = 0.0f;
+        }
+    }
+
+    if (m_isHit)
+    {
+        // 被弾中：その場で止まり、攻撃は中断する
+        m_moveSpeed = Vector3(0.0f, 0.0f, 0.0f);
+        m_attackTimer = 0.0f;
+        m_hasHit = false;
+        m_animationState = enAnimationState_Hit;
+    }
+    else if (distance <= attackRange)
     {
         // 攻撃：止まって、攻撃と待機を繰り返す
         m_moveSpeed = Vector3(0.0f, 0.0f, 0.0f);
@@ -139,7 +165,7 @@ void Enemy::Update()
         {
             m_hasHit = true;
             OutputDebugStringA("Enemy punch hit!\n");
-            m_player->TakeDamage(25);
+            m_player->TakeDamage(Damage::ENEMY1_PUNCH);
         }
     }
     else if (distance <= detectionRange)
@@ -195,6 +221,10 @@ void Enemy::PlayAnimation()
     case enAnimationState_Death:
         m_modelRender.PlayAnimation(enAnimationClip_Death);
         break;
+
+    case enAnimationState_Hit:
+        m_modelRender.PlayAnimation(enAnimationClip_Hit);
+        break;
     }
 
     m_previousAnimationState = m_animationState;
@@ -241,6 +271,13 @@ void Enemy::TakeDamage(int damage)
         m_moveSpeed = Vector3(0.0f, 0.0f, 0.0f);
         m_animationState = enAnimationState_Death;
         return;
+    }
+
+    // 被弾アニメーションを始める（再生中は連続で入らない）
+    if (!m_isHit)
+    {
+        m_isHit = true;
+        m_hitTimer = 0.0f;
     }
 
     // HPをログに表示

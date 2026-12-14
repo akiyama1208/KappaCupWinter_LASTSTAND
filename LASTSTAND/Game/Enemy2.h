@@ -1,24 +1,91 @@
 #pragma once
-#include "Enemy.h"
+#include "sound/SoundSource.h"
 
+class Player;
 class EnemyBulletPool;
 
-class Enemy2 : public Enemy
+class Enemy2 : public IGameObject
 {
 public:
-    bool Start() override;
-    void Update() override;
+    bool Start();
+    void Update();
+    void Render(RenderContext& rc);
+
+    void TakeDamage(int damage);
+
+    bool IsDead() const { return m_isDead; }
+
+    Vector3 GetPosition() const { return m_position; }
+
+    // 弾の当たり判定用（モデルの大きさに連動）
+    Vector3 GetHitCenter() const { return Vector3(m_position.x, m_position.y + m_modelOffsetY + 480.0f * m_modelScale, m_position.z); }
+    float   GetHitRadius() const { return 320.0f * m_modelScale; }
 
 private:
-    void Move();
-    void Attack();
+    enum EnemyAnimationClip
+    {
+        enAnimationClip_Idle,
+        enAnimationClip_Walk,
+        enAnimationClip_Attack,
+        enAnimationClip_Death,
+        enAnimationClip_Hit,
+        enAnimationClip_Num
+    };
 
-    // 敵弾プール
-    EnemyBulletPool* m_enemyBulletPool = nullptr;
+    enum EnemyAnimationState
+    {
+        enAnimationState_Idle,
+        enAnimationState_Walk,
+        enAnimationState_Attack,
+        enAnimationState_Death,
+        enAnimationState_Hit
+    };
 
-    // 攻撃間隔
-    float m_attackTimer = 0.0f;
+    void PlayAnimation();
+    Vector3 GetMuzzlePosition() const;
+    void Shoot();
 
-    // 攻撃するまでの時間
-    float m_attackInterval = 3.0f;
+private:
+    ModelRender          m_modelRender;
+    CharacterController  m_characterController;
+    AnimationClip        m_animationClips[enAnimationClip_Num];
+    int                  m_animationState = enAnimationState_Idle;
+    int                  m_previousAnimationState = -1;
+
+    Player*              m_player = nullptr;
+    EnemyBulletPool*     m_enemyBulletPool = nullptr;
+
+    Vector3              m_position = Vector3::Zero;
+    Vector3              m_moveSpeed = Vector3::Zero;
+    Quaternion           m_rotation = Quaternion::Identity;
+    float                m_moveSpeedValue = 120.0f;
+
+    float                m_modelScale = 0.5f;       // モデルの大きさ（高さ約950 → 約475）。当たり判定もこの値に連動する
+    float                m_modelOffsetY = 0.0f;
+
+    float                m_detectionRange = 3500.0f;   // これより遠いと追ってこない
+    float                m_attackRange = 1800.0f;      // この距離以内なら止まって撃つ
+    float                m_retreatDistance = 1000.0f;  // これより近づかれたら離れる
+    float                m_retreatSpeed = 150.0f;
+    float                m_attackInterval = 2.5f;
+    float                m_attackTimer = 0.0f;
+    float                m_shootDelay = 0.8f;       // 攻撃アニメ開始から発射までの時間（反動のピーク）
+    float                m_attackElapsed = 0.0f;
+    bool                 m_hasShot = false;
+
+    bool                 m_isHit = false;           // 被弾アニメーション中か
+    float                m_hitTimer = 0.0f;
+    float                m_hitTime = 1.43f;         // 被弾アニメーションの長さ（秒）
+
+    bool                 m_isDead = false;          // 死亡アニメーション中か
+    float                m_deathTimer = 0.0f;
+    float                m_deathTime = 8.5f;        // 死亡アニメーションの長さ（秒）
+
+    int                  m_hp = 100;
+    int                  m_maxHp = 100;
+    const wchar_t*       m_hpLabel = L"ENEMY HP";
+    Vector3              m_hpFontPosition = Vector3(-250.0f, 500.0f, 0.0f);
+    FontRender           m_hpFontRender;
+    SpriteRender         m_hpBarBackRender;
+    SpriteRender         m_hpBarRender;
 };

@@ -17,6 +17,12 @@ public:
 
     void TakeDamage(int damage);
 
+    // 死亡中かどうか（死亡アニメーション中も true）
+    bool IsDead() const
+    {
+        return m_isDead;
+    }
+
     // 現在のHPを取得
     int GetHP() const
     {
@@ -45,6 +51,7 @@ protected:
         enAnimationClip_Walk,
         enAnimationClip_Attack,
         enAnimationClip_Death,
+        enAnimationClip_Hit,
         enAnimationClip_Num,
     };
 
@@ -57,6 +64,7 @@ protected:
         enAnimationState_Walk,
         enAnimationState_Attack,
         enAnimationState_Death,
+        enAnimationState_Hit,
     };
 
     EnAnimationState m_animationState = enAnimationState_Idle;
@@ -90,4 +98,7 @@ protected:
     float m_deathTimer = 0.0f;    // 死亡アニメーションの経過時間
     float m_attackTimer = 0.0f;   // 攻撃の経過時間
     bool  m_hasHit = false;       // 今回の攻撃でダメージを与えたか
+
+    bool  m_isHit = false;        // 被弾アニメーション中か
+    float m_hitTimer = 0.0f;      // 被弾アニメーションの経過時間
 };

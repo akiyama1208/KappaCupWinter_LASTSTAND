@@ -1,6 +1,8 @@
 #include "stdafx.h"
 #include "Bullet.h"
 #include "Enemy.h"
+#include "Enemy2.h"
+#include "Enemy3.h"
 #include "Boss.h"
 #include "physics/Physics.h"
 #include "sound/SoundSource.h"
@@ -10,14 +12,9 @@ namespace
     constexpr float ENEMY1_OFFSET_Y = 50.0f;
     constexpr float ENEMY1_RADIUS = 100.0f;
 
-    constexpr float ENEMY2_OFFSET_Y = 250.0f; 
-    constexpr float ENEMY2_OFFSET_X = -50.0f;
-    constexpr float ENEMY2_RADIUS = 100.0f;
-
-    constexpr float ENEMY3_OFFSET_Y = 50.0f;
     constexpr float ENEMY3_RADIUS = 125.0f;
 
-    constexpr float BOSS_OFFSET_Y = 225.0f; 
+    constexpr float BOSS_OFFSET_Y = 225.0f;
     constexpr float BOSS_OFFSET_X = -50.0f;
     constexpr float BOSS_RADIUS = 100.0f;
 
@@ -134,7 +131,7 @@ void Bullet::Update()
     // 敵1との当たり判定
     Enemy* enemy = FindGO<Enemy>("enemy");
 
-    if (enemy != nullptr)
+    if (enemy != nullptr && !enemy->IsDead())
     {
         Vector3 center = enemy->GetPosition();
         center.y += ENEMY1_OFFSET_Y;
@@ -148,16 +145,12 @@ void Bullet::Update()
         }
     }
 
-    // 敵2との当たり判定
-    Enemy* enemy2 = FindGO<Enemy>("enemy2");
+    // 敵2（ドローン）との当たり判定
+    Enemy2* enemy2 = FindGO<Enemy2>("enemy2");
 
-    if (enemy2 != nullptr)
+    if (enemy2 != nullptr && !enemy2->IsDead())
     {
-        Vector3 center = enemy2->GetPosition();
-        center.x += ENEMY2_OFFSET_X;
-        center.y += ENEMY2_OFFSET_Y;
-
-        if (HitSegmentSphere(oldPosition, newPosition, center, ENEMY2_RADIUS))
+        if (HitSegmentSphere(oldPosition, newPosition, enemy2->GetHitCenter(), enemy2->GetHitRadius()))
         {
             PlayHitSE();
             enemy2->TakeDamage(25);
@@ -166,15 +159,12 @@ void Bullet::Update()
         }
     }
 
-    // 敵3との当たり判定
-    Enemy* enemy3 = FindGO<Enemy>("enemy3");
+    // 敵3（ジャンプ攻撃をする敵）との当たり判定：ジャンプ中は高さが上がる
+    Enemy3* enemy3 = FindGO<Enemy3>("enemy3");
 
-    if (enemy3 != nullptr)
+    if (enemy3 != nullptr && !enemy3->IsDead())
     {
-        Vector3 center = enemy3->GetPosition();
-        center.y += ENEMY3_OFFSET_Y;
-
-        if (HitSegmentSphere(oldPosition, newPosition, center, ENEMY3_RADIUS))
+        if (HitSegmentSphere(oldPosition, newPosition, enemy3->GetHitCenter(), ENEMY3_RADIUS))
         {
             PlayHitSE();
             enemy3->TakeDamage(25);
