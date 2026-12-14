@@ -52,6 +52,12 @@
     <Filter Include="system\Boss">
       <UniqueIdentifier>{7c5a2e7a-3cf5-4894-8245-2437655fd2bc}</UniqueIdentifier>
     </Filter>
+    <Filter Include="system\HealItem">
+      <UniqueIdentifier>{1512ee57-3ae4-4377-a7a9-2ca161a2a46e}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="system\Damage">
+      <UniqueIdentifier>{c7dba87d-e8b9-498e-8bc0-4ca075e886d5}</UniqueIdentifier>
+    </Filter>
   </ItemGroup>
   <ItemGroup>
     <ClCompile Include="stdafx.cpp" />
@@ -107,6 +113,9 @@
     <ClCompile Include="Boss.cpp">
       <Filter>system\Boss</Filter>
     </ClCompile>
+    <ClCompile Include="HealItem.cpp">
+      <Filter>system\HealItem</Filter>
+    </ClCompile>
   </ItemGroup>
   <ItemGroup>
     <ClInclude Include="stdafx.h" />
@@ -160,6 +169,12 @@
     </ClInclude>
     <ClInclude Include="Boss.h">
       <Filter>system\Boss</Filter>
+    </ClInclude>
+    <ClInclude Include="HealItem.h">
+      <Filter>system\HealItem</Filter>
+    </ClInclude>
+    <ClInclude Include="Damage.h">
+      <Filter>system\Damage</Filter>
     </ClInclude>
   </ItemGroup>
 </Project>

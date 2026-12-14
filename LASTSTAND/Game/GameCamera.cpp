@@ -24,7 +24,7 @@ bool GameCamera::Start()
 	m_player = FindGO<Player>("player");
 
 	// カメラのニアクリップとファークリップを設定
-	g_camera3D->SetNear(1.0f);
+	g_camera3D->SetNear(30.0f);      
 	g_camera3D->SetFar(10000.0f);
 
 	// カーソルを確実に非表示にする
