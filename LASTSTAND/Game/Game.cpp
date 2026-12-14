@@ -11,10 +11,17 @@
 #include "EnemyBullet.h"
 #include "EnemyBulletPool.h"
 #include "Aim.h"
+#include "HealItem.h"
 #include "Title.h"
 #include "GameClear.h"
 #include "GameOver.h"
 #include "sound/SoundEngine.h"
+
+namespace
+{
+    // プレイヤーのX座標がこの値以上になったら、最後のエリアに入ったとみなす
+    constexpr float BOSS_AREA_ENTER_X = 12500.0f;
+}
 
 Game::Game()
 {
@@ -37,6 +44,14 @@ Game::~Game()
     for (EnemyBullet* bullet : enemyBullets)
     {
         DeleteGO(bullet);
+    }
+
+    // 落ちている回復アイテムを削除（残るとプレイヤーが消えた後に参照してしまう）
+    std::vector<HealItem*> healItems = FindGOs<HealItem>("healItem");
+
+    for (HealItem* item : healItems)
+    {
+        DeleteGO(item);
     }
 
     // 敵弾プールを削除
@@ -76,9 +91,6 @@ Game::~Game()
 
 bool Game::Start()
 {
-    // 当たり判定を表示
-    PhysicsWorld::GetInstance()->EnableDrawDebugWireFrame();
-
     // スコア初期化
     m_score = 0;
 
@@ -88,12 +100,12 @@ bool Game::Start()
     );
 
     m_scoreFontRender.SetText(L"SCORE : 000000");
-    
+
     // スコア背景
     m_scoreBackRender.Init(
         "Assets/sprite/white.dds",
-        330.0f, 
-        55.0f   
+        330.0f,
+        55.0f
     );
 
     m_scoreBackRender.SetPivot(Vector2(0.0f, 0.5f));
@@ -106,7 +118,7 @@ bool Game::Start()
     m_scoreBackRender.SetMulColor(
         Vector4(0.0f, 0.0f, 0.0f, 0.7f)
     );
-    
+
     // 命中SEを読み込む
     g_soundEngine->ResistWaveFileBank(
         3, "Assets/sound/hit.wav");
@@ -114,7 +126,7 @@ bool Game::Start()
     // 敵の発射SEを読み込む
     g_soundEngine->ResistWaveFileBank(
         4, "Assets/sound/enemy_shoot.wav");
-    
+
     // プレイヤー被弾SEを読み込む
     g_soundEngine->ResistWaveFileBank(
         5, "Assets/sound/damage.wav");
@@ -122,7 +134,7 @@ bool Game::Start()
     // 敵撃破SEを読み込む
     g_soundEngine->ResistWaveFileBank(
         6, "Assets/sound/enemy_dead.wav");
-    
+
     NewGO<Aim>(0, "aim");
 
     // プレイヤー生成
@@ -180,8 +192,8 @@ void Game::Update()
         return;
     }
 
-    // プレイヤーがゲームオーバーになったか確認
-    if (m_player->IsGameOver())
+    // プレイヤーが死んで、死亡アニメーションが終わったらゲームオーバー画面を出す
+    if (m_player->IsDeathFinished())
     {
         m_gameCamera->SetCameraActive(false);
         ShowCursor(TRUE);
@@ -249,9 +261,9 @@ void Game::Update()
         }
     }
 
-    // Enemy3を倒したらBossを出現させる
-    if (m_isEnemy3Spawned && m_enemy3 == nullptr &&
-        !m_isBossSpawned)
+    // プレイヤーが最後のエリアに入ったらBossを出現させる
+    if (!m_isBossSpawned &&
+        m_player->position.x >= BOSS_AREA_ENTER_X)
     {
         OutputDebugStringA("Boss Spawn Start\n");
 
