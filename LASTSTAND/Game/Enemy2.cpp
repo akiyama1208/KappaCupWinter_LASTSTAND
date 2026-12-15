@@ -237,7 +237,9 @@ void Enemy2::Shoot()
     }
 
     Vector3 muzzle = GetMuzzlePosition();
-    Vector3 bulletDirection = m_player->position - muzzle;
+    Vector3 target = m_player->position;
+    target.y += EffectId::PLAYER_AIM_HEIGHT;   // 足元ではなく、体のあたりを狙う
+    Vector3 bulletDirection = target - muzzle;
     bulletDirection.Normalize();
 
     m_enemyBulletPool->Shoot(muzzle, bulletDirection, Damage::ENEMY2_BULLET);

@@ -96,7 +96,19 @@ void Enemy::Update()
         // 消える瞬間に爆発させる（エフェクトの立ち上がりの分だけ少し早めに出す）
         if (PassedTime(m_deathTimer, 1.0f / 60.0f, 4.6f - EffectId::EXPLOSION_LEAD_TIME))
         {
-            PlayEffect(EffectId::ENEMY_EXPLOSION, Vector3(m_position.x, m_position.y + EffectId::EXPLOSION_HEIGHT, m_position.z));
+            // 倒れた体の位置に合わせて、プレイヤー側にずらす
+            Vector3 explosionPosition = Vector3(m_position.x, m_position.y + EffectId::EXPLOSION_HEIGHT, m_position.z);
+            if (m_player != nullptr)
+            {
+                Vector3 toPlayer = m_player->position - m_position;
+                toPlayer.y = 0.0f;
+                if (toPlayer.Length() > 0.001f)
+                {
+                    toPlayer.Normalize();
+                    explosionPosition += toPlayer * EffectId::ENEMY1_EXPLOSION_SHIFT;
+                }
+            }
+            PlayEffect(EffectId::ENEMY_EXPLOSION, explosionPosition);
         }
         PlayAnimation();
         m_modelRender.Update();

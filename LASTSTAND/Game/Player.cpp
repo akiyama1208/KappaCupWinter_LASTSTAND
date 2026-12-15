@@ -10,14 +10,26 @@
 #include "GameCamera.h"
 #include "physics/Physics.h"
 #include <stdio.h>
+#include <vector>
 #include <Windows.h>
 
 namespace
 {
 	const float HEAL_EFFECT_HEIGHT = 80.0f;	// 回復エフェクトを出す高さ
-	const float HEAL_EFFECT_FOLLOW_TIME = 1.0f;	// 回復エフェクトがプレイヤーについてくる時間（秒）
-	EffectEmitter* g_healEffect = nullptr;
+	const float HEAL_EFFECT_FOLLOW_TIME = 3.0f;	// 回復エフェクトがプレイヤーについてくる最大の時間（秒）。途中で消えたら、そこで終わる
+	bool g_isHealEffectFollowing = false;
+
+	// 銃口の光：移動しながら撃っても、プレイヤーについてくるようにする
+	const float MUZZLE_FLASH_FOLLOW_TIME = 0.25f;	// ついてくる時間（秒）
+	struct MuzzleFlash
+	{
+		EffectEmitter* emitter;
+		Vector3 offset;		// プレイヤーからの位置
+		float timer;
+	};
+	std::vector<MuzzleFlash> g_muzzleFlashes;
 	float g_healEffectTimer = 0.0f;
+	const char* HEAL_EFFECT_NAME = "healEffect";
 	const float MUZZLE_HEIGHT = 110.0f;		// 弾の発射位置の高さ
 	const float MUZZLE_HEIGHT_CROUCH = 75.0f;	// しゃがみ中の弾の発射位置の高さ
 	const float CROUCH_MOVE_SPEED = 200.0f;	// しゃがみ中の移動速度（走れない）
@@ -112,6 +124,10 @@ Player::Player()
 
 bool Player::Start()
 {
+	// 前回のエフェクトの情報を消しておく（リトライ時に消えたエフェクトを触らないため）
+	g_muzzleFlashes.clear();
+	g_isHealEffectFollowing = false;
+
 	// 照準を取得
 	m_aim = FindGO<Aim>("aim");
 
@@ -173,17 +189,34 @@ void Player::Update()
 		return;
 	}
 
-	// 回復エフェクトをプレイヤーに追従させる
-	if (g_healEffect != nullptr)
+	// 銃口の光をプレイヤーに追従させる
+	for (size_t i = 0; i < g_muzzleFlashes.size();)
 	{
-		g_healEffectTimer -= 1.0f / 60.0f;
-		if (g_healEffectTimer <= 0.0f)
+		g_muzzleFlashes[i].timer -= 1.0f / 60.0f;
+		if (g_muzzleFlashes[i].timer <= 0.0f)
 		{
-			g_healEffect = nullptr;
+			g_muzzleFlashes.erase(g_muzzleFlashes.begin() + i);
 		}
 		else
 		{
-			g_healEffect->SetPosition(Vector3(position.x, position.y + HEAL_EFFECT_HEIGHT, position.z));
+			g_muzzleFlashes[i].emitter->SetPosition(position + g_muzzleFlashes[i].offset);
+			i++;
+		}
+	}
+
+	// 回復エフェクトをプレイヤーに追従させる
+	// （名前で探すので、エフェクトが先に消えていても安全）
+	if (g_isHealEffectFollowing)
+	{
+		g_healEffectTimer -= 1.0f / 60.0f;
+		EffectEmitter* healEffect = FindGO<EffectEmitter>(HEAL_EFFECT_NAME);
+		if (g_healEffectTimer <= 0.0f || healEffect == nullptr)
+		{
+			g_isHealEffectFollowing = false;
+		}
+		else
+		{
+			healEffect->SetPosition(Vector3(position.x, position.y + HEAL_EFFECT_HEIGHT, position.z));
 		}
 	}
 
@@ -487,8 +520,8 @@ void Player::Move()
 		m_isDash = false;
 	}
 
-	// 倒れている間・リロード中は歩いたり走ったりできない
-	if (m_heavyHitTimer > 0.0f || m_isReloading)
+	// 倒れている間・リロード中・被弾でよろけている間は歩いたり走ったりできない
+	if (m_heavyHitTimer > 0.0f || m_isReloading || m_hitAnimTimer > 0.0f)
 	{
 		stickL.x = 0.0f;
 		stickL.y = 0.0f;
@@ -645,7 +678,11 @@ void Player::Shoot()
 	bulletPosition += forward * MUZZLE_FORWARD;
 
 	// 銃口の光
-	PlayEffect(EffectId::MUZZLE_FLASH, bulletPosition);
+	EffectEmitter* muzzleFlash = PlayEffect(EffectId::MUZZLE_FLASH, bulletPosition);
+	if (muzzleFlash != nullptr)
+	{
+		g_muzzleFlashes.push_back({ muzzleFlash, bulletPosition - position, MUZZLE_FLASH_FOLLOW_TIME });
+	}
 
 	// 弾の発射方向
 	Vector3 direction;
@@ -808,7 +845,7 @@ void Player::Heal(int amount)
 	}
 
 	// 回復エフェクト（移動してもついてくる）
-	g_healEffect = PlayEffect(EffectId::HEAL, Vector3(position.x, position.y + HEAL_EFFECT_HEIGHT, position.z));
+	g_isHealEffectFollowing = PlayEffect(EffectId::HEAL, Vector3(position.x, position.y + HEAL_EFFECT_HEIGHT, position.z), 1.0f, HEAL_EFFECT_NAME) != nullptr;
 	g_healEffectTimer = HEAL_EFFECT_FOLLOW_TIME;
 }
 

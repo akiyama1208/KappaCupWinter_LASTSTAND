@@ -1,5 +1,6 @@
 #include "stdafx.h"
 #include "EnemyBulletPool.h"
+#include "EffectId.h"
 
 EnemyBulletPool::EnemyBulletPool()
 {
@@ -46,6 +47,9 @@ void EnemyBulletPool::Shoot(
         {
             // 弾を再利用
             m_bullets[i]->Activate(position, direction, damage, invincibleTime);
+
+            // 銃口の光（プレイヤーの弾と同じ）
+            PlayEffect(EffectId::MUZZLE_FLASH, position);
 
             return;
         }

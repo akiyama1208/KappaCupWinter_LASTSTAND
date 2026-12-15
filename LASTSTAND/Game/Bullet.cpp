@@ -10,6 +10,7 @@
 
 namespace
 {
+    const float PLAYER_BULLET_SCALE = 0.5f;   // 弾のモデルの大きさ
     // 弾の速さの倍率（1.0が元の速さ。大きいほど速い）
     constexpr float BULLET_SPEED_RATE = 1.6f;
 
@@ -85,7 +86,8 @@ void Bullet::InitPool()
 
     m_collider.Create(10.0f);
 
-    m_modelRender.Init("Assets/modelData/bullet/bullet.tkm");
+    m_modelRender.Init("Assets/modelData/bullet/bullet2.tkm", nullptr, 0, enModelUpAxisY);
+    m_modelRender.SetScale(Vector3(PLAYER_BULLET_SCALE, PLAYER_BULLET_SCALE, PLAYER_BULLET_SCALE));
 
     m_isInitialized = true;
     m_isActive = false;
@@ -113,6 +115,11 @@ void Bullet::Activate(
 
     m_elapsedTime = 0.0f;
     m_isActive = true;
+
+    // 弾の先を、飛ぶ向きに合わせる
+    Quaternion rotation;
+    rotation.SetRotationYFromDirectionXZ(m_direction);
+    m_modelRender.SetRotation(rotation);
 
     m_modelRender.SetPosition(m_position);
     m_modelRender.Update();
@@ -189,7 +196,8 @@ void Bullet::Update()
     // 敵3（ジャンプ攻撃をする敵）との当たり判定：ジャンプ中は高さが上がる
     Enemy3* enemy3 = FindGO<Enemy3>("enemy3");
 
-    if (enemy3 != nullptr && !enemy3->IsDead())
+    // ジャンプで飛んでいる間は、ダメージを受けない（弾はすり抜ける）
+    if (enemy3 != nullptr && !enemy3->IsDead() && !enemy3->IsInAir())
     {
         // 頭のあたりの球も調べる
         Vector3 upperCenter = enemy3->GetHitCenter();
@@ -209,7 +217,8 @@ void Bullet::Update()
     // Bossとの当たり判定
     Boss* boss = FindGO<Boss>("boss");
 
-    if (boss != nullptr)
+    // ジャンプで飛んでいる間は、ダメージを受けない（弾はすり抜ける）
+    if (boss != nullptr && !boss->IsInAir())
     {
         // 上半身の球
         const float bossOffsetY = boss->GetHitOffsetY();

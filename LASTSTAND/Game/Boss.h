@@ -12,6 +12,12 @@ public:
     // 弾の当たり判定の高さのずれ（範囲攻撃のジャンプ・しゃがみに合わせる）
     float GetHitOffsetY() const;
 
+    // 範囲攻撃のジャンプで飛んでいるか（飛んでいる間は、弾が当たらない）
+    bool IsInAir() const
+    {
+        return m_attackType == enAttack_Slam && m_slamLaunched && !m_hasSlamHit;
+    }
+
 private:
     void Move();
     void Attack();

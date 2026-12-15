@@ -3,6 +3,12 @@
 #include "Player.h"
 #include "physics/Physics.h"
 #include "sound/SoundSource.h"
+#include "EffectId.h"
+
+namespace
+{
+    const float ENEMY_BULLET_SCALE = 0.75f;   // 弾のモデルの大きさ
+}
 
 EnemyBullet::EnemyBullet()
 {
@@ -19,7 +25,8 @@ void EnemyBullet::Init(
 {
     m_collider.Create(10.0f);
 
-    m_modelRender.Init("Assets/modelData/enemybullet/enemybullet.tkm");
+    m_modelRender.Init("Assets/modelData/enemybullet/enemybullet2.tkm", nullptr, 0, enModelUpAxisY);
+    m_modelRender.SetScale(Vector3(ENEMY_BULLET_SCALE, ENEMY_BULLET_SCALE, ENEMY_BULLET_SCALE));
 
     m_position = position;
     m_direction = direction;
@@ -51,6 +58,11 @@ void EnemyBullet::Activate(
     m_isActive = true;
 
     m_player = FindGO<Player>("player");
+
+    // 弾の先を、飛ぶ向きに合わせる
+    Quaternion rotation;
+    rotation.SetRotationYFromDirectionXZ(m_direction);
+    m_modelRender.SetRotation(rotation);
 
     m_modelRender.SetPosition(m_position);
     m_modelRender.Update();
@@ -106,7 +118,7 @@ void EnemyBullet::Update()
 
     // プレイヤーとの当たり判定（体の中心を基準にする）
     Vector3 playerCenter = m_player->position;
-    playerCenter.y += 60.0f;   // 体の中心の高さ（Boss.cpp の target.y += 60.0f と同じ値にする）
+    playerCenter.y += EffectId::PLAYER_AIM_HEIGHT;   // 体の中心の高さ（敵が狙う高さと同じ値にする）
 
     Vector3 toPlayer = playerCenter - oldPosition;
     Vector3 move = newPosition - oldPosition;
@@ -132,6 +144,12 @@ void EnemyBullet::Update()
         se->Init(5);
         se->SetVolume(3.5f);
         se->Play(false);
+
+        // 命中の火花（プレイヤーの弾と同じ）
+        // 弾の通り道が足元に近くても、体の高さに出す
+        Vector3 hitEffectPosition = closestPosition;
+        hitEffectPosition.y = playerCenter.y;
+        PlayEffect(EffectId::HIT_SPARK, hitEffectPosition);
 
         // プレイヤーにダメージ
         m_player->TakeDamage(m_damage, m_invincibleTime);

@@ -10,6 +10,12 @@ public:
     // 弾の当たり判定用の中心（ジャンプ中は高さが上がる）
     Vector3 GetHitCenter() const;
 
+    // 空中にいるか（ジャンプで飛んでいる間は、弾が当たらない）
+    bool IsInAir() const
+    {
+        return m_jumpPhase == enJumpPhase_Air;
+    }
+
 private:
     // ジャンプ攻撃の段階
     enum EnJumpPhase

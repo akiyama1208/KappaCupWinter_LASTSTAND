@@ -111,8 +111,30 @@ void Boss::Update()
         {
             PlaySE(SoundId::BODY_FALL_HEAVY, SoundVolume::BODY_FALL_HEAVY);
         }
-        // 消える瞬間に爆発させる（エフェクトの立ち上がりの分だけ少し早めに出す）
-        if (PassedTime(m_deathTimer, deltaTime, m_deathDuration - EffectId::EXPLOSION_LEAD_TIME))
+        // 死亡演出（boss_death.efk があれば、それを使う。なければ、消える瞬間に爆発）
+        if (IsEffectRegistered(EffectId::BOSS_DEATH))
+        {
+            if (PassedTime(m_deathTimer, deltaTime, m_deathDuration - EffectId::BOSS_DEATH_START_BEFORE_END))
+            {
+                // 倒れた体の位置に合わせて、プレイヤー側にずらす
+                Vector3 deathEffectPosition = Vector3(m_position.x, m_position.y + EffectId::BOSS_DEATH_HEIGHT, m_position.z);
+                Vector3 toPlayerDir = m_player->position - m_position;
+                toPlayerDir.y = 0.0f;
+                if (toPlayerDir.Length() > 0.001f)
+                {
+                    toPlayerDir.Normalize();
+                    deathEffectPosition += toPlayerDir * EffectId::BOSS_DEATH_SHIFT;
+                }
+                PlayEffectForTime(EffectId::BOSS_DEATH, deathEffectPosition, EffectId::BOSS_DEATH_PLAY_TIME);
+            }
+            // 画面全体を白くする（クリア画面に切り替わるまで）
+            if (PassedTime(m_deathTimer, deltaTime, m_deathDuration - EffectId::BOSS_FLASH_START_BEFORE_END))
+            {
+                ScreenFlash* flash = NewGO<ScreenFlash>(10);
+                flash->Init(EffectId::BOSS_FLASH_FADE_IN, EffectId::BOSS_FLASH_TOTAL_TIME, EffectId::BOSS_FLASH_MAX_ALPHA);
+            }
+        }
+        else if (PassedTime(m_deathTimer, deltaTime, m_deathDuration - EffectId::EXPLOSION_LEAD_TIME))
         {
             PlayEffect(EffectId::ENEMY_EXPLOSION, Vector3(m_position.x, m_position.y + EffectId::EXPLOSION_HEIGHT, m_position.z), 3.0f);
         }
@@ -569,7 +591,7 @@ void Boss::FireShoulderGun(bool isLeft, int damage, float invincibleTime)
 
     // プレイヤーへ向けて撃つ
     Vector3 target = m_player->position;
-    target.y += 60.0f;   // 足元ではなく、体のあたりを狙う
+    target.y += EffectId::PLAYER_AIM_HEIGHT;   // 足元ではなく、体のあたりを狙う
     Vector3 bulletDirection = target - bulletPosition;
     bulletDirection.Normalize();
 
