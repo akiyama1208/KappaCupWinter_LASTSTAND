@@ -4,6 +4,7 @@
 #include "Damage.h"
 #include "HealItem.h"
 #include "SoundId.h"
+#include "EffectId.h"
 
 namespace
 {
@@ -67,7 +68,7 @@ bool Enemy3::Start()
 
     // モデル
     m_modelRender.Init("Assets/modelData/piston_mech_bruiser_LOD/piston_mech_bruiser_20k.tkm",
-                       m_animationClips, enAnimationClip_Num, enModelUpAxisY);
+        m_animationClips, enAnimationClip_Num, enModelUpAxisY);
     m_modelRender.SetPosition(Vector3(m_position.x, m_position.y + 100.0f, m_position.z));
     m_modelRender.Update();
 
@@ -115,6 +116,11 @@ void Enemy3::Update()
         if (PassedTime(m_deathTimer, deltaTime, 5.8f))
         {
             PlaySE(SoundId::BODY_FALL_HEAVY, SoundVolume::BODY_FALL_HEAVY);
+        }
+        // 消える瞬間に爆発させる（エフェクトの立ち上がりの分だけ少し早めに出す）
+        if (PassedTime(m_deathTimer, deltaTime, DEATH_TIME - EffectId::EXPLOSION_LEAD_TIME))
+        {
+            PlayEffect(EffectId::ENEMY_EXPLOSION, Vector3(m_position.x, m_position.y + EffectId::EXPLOSION_HEIGHT, m_position.z), 1.5f);
         }
         PlayAnimation();
         m_modelRender.Update();
@@ -186,8 +192,8 @@ void Enemy3::Update()
             m_animationState = enAnimationState_Hit;
         }
         else if (m_jumpCooldown <= 0.0f &&
-                 distance >= m_jumpMinRange &&
-                 distance <= m_jumpStartRange)
+            distance >= m_jumpMinRange &&
+            distance <= m_jumpStartRange)
         {
             StartJump();
             UpdateJump();

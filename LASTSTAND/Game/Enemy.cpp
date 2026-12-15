@@ -93,6 +93,11 @@ void Enemy::Update()
         {
             PlaySE(SoundId::BODY_FALL_LIGHT, SoundVolume::BODY_FALL_LIGHT);
         }
+        // 消える瞬間に爆発させる（エフェクトの立ち上がりの分だけ少し早めに出す）
+        if (PassedTime(m_deathTimer, 1.0f / 60.0f, 4.6f - EffectId::EXPLOSION_LEAD_TIME))
+        {
+            PlayEffect(EffectId::ENEMY_EXPLOSION, Vector3(m_position.x, m_position.y + EffectId::EXPLOSION_HEIGHT, m_position.z));
+        }
         PlayAnimation();
         m_modelRender.Update();
         if (m_deathTimer >= 4.6f)   // 死亡アニメーションの長さ
@@ -284,7 +289,6 @@ void Enemy::TakeDamage(int damage)
 
         // 敵撃破SEを再生
         PlaySE(SoundId::ENEMY_DEAD, SoundVolume::EXISTING);
-        PlayEffect(EffectId::ENEMY_EXPLOSION, Vector3(m_position.x, m_position.y + 80.0f, m_position.z));
 
         // 死亡アニメーションを始める
         m_isDead = true;

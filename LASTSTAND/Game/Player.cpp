@@ -14,6 +14,10 @@
 
 namespace
 {
+	const float HEAL_EFFECT_HEIGHT = 80.0f;	// 回復エフェクトを出す高さ
+	const float HEAL_EFFECT_FOLLOW_TIME = 1.0f;	// 回復エフェクトがプレイヤーについてくる時間（秒）
+	EffectEmitter* g_healEffect = nullptr;
+	float g_healEffectTimer = 0.0f;
 	const float MUZZLE_HEIGHT = 110.0f;		// 弾の発射位置の高さ
 	const float MUZZLE_HEIGHT_CROUCH = 75.0f;	// しゃがみ中の弾の発射位置の高さ
 	const float CROUCH_MOVE_SPEED = 200.0f;	// しゃがみ中の移動速度（走れない）
@@ -167,6 +171,20 @@ void Player::Update()
 		m_modelRender.PlayAnimation(enPlayerClip_Idle);
 		m_modelRender.Update();
 		return;
+	}
+
+	// 回復エフェクトをプレイヤーに追従させる
+	if (g_healEffect != nullptr)
+	{
+		g_healEffectTimer -= 1.0f / 60.0f;
+		if (g_healEffectTimer <= 0.0f)
+		{
+			g_healEffect = nullptr;
+		}
+		else
+		{
+			g_healEffect->SetPosition(Vector3(position.x, position.y + HEAL_EFFECT_HEIGHT, position.z));
+		}
 	}
 
 	// マウスの右クリック判定
@@ -788,6 +806,10 @@ void Player::Heal(int amount)
 	{
 		m_hp = m_maxHp;
 	}
+
+	// 回復エフェクト（移動してもついてくる）
+	g_healEffect = PlayEffect(EffectId::HEAL, Vector3(position.x, position.y + HEAL_EFFECT_HEIGHT, position.z));
+	g_healEffectTimer = HEAL_EFFECT_FOLLOW_TIME;
 }
 
 void Player::TakeDamage(int damage, float invincibleTime, bool isHeavy)

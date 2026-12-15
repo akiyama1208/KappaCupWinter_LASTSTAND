@@ -4,6 +4,7 @@
 #include "Damage.h"
 #include "EnemyBulletPool.h"
 #include "SoundId.h"
+#include "EffectId.h"
 
 bool Boss::Start()
 {
@@ -109,6 +110,11 @@ void Boss::Update()
         if (PassedTime(m_deathTimer, deltaTime, 5.8f))
         {
             PlaySE(SoundId::BODY_FALL_HEAVY, SoundVolume::BODY_FALL_HEAVY);
+        }
+        // 消える瞬間に爆発させる（エフェクトの立ち上がりの分だけ少し早めに出す）
+        if (PassedTime(m_deathTimer, deltaTime, m_deathDuration - EffectId::EXPLOSION_LEAD_TIME))
+        {
+            PlayEffect(EffectId::ENEMY_EXPLOSION, Vector3(m_position.x, m_position.y + EffectId::EXPLOSION_HEIGHT, m_position.z), 3.0f);
         }
         if (m_deathTimer >= m_deathDuration)
         {
@@ -261,7 +267,7 @@ void Boss::CheckStagger()
             m_hitCooldown <= 0.0f)
         {
             // 弾が当たってもたまにしかひるまない（確率とひるむ長さ・間隔はここで調整）
-            const int HIT_STAGGER_PERCENT = 25;
+            const int HIT_STAGGER_PERCENT = 5;
             const float HIT_STAGGER_TIME = 0.4f;
             const float HIT_STAGGER_COOLDOWN = 8.0f;
 

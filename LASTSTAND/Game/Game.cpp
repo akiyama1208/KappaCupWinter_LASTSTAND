@@ -21,6 +21,10 @@
 
 namespace
 {
+    // ボスを倒してから、クリア画面を出すまでの待ち時間（秒）。爆発を見せるための時間
+    constexpr float CLEAR_DELAY = 2.0f;
+    float g_clearDelayTimer = 0.0f;
+
     // 空の大きさ（カメラの描ける距離より小さくする。1000で表示できた）
     constexpr float SKY_SCALE = 1000.0f;
 
@@ -313,6 +317,7 @@ void Game::Update()
 
         m_boss = NewGO<Boss>(0, "boss");
         m_isBossSpawned = true;
+        g_clearDelayTimer = 0.0f;
 
         OutputDebugStringA("Boss Spawn End\n");
     }
@@ -327,8 +332,12 @@ void Game::Update()
         }
     }
 
-    // Bossを倒したらゲームクリア
+    // Bossを倒したら、爆発を見せてからゲームクリア
     if (m_isBossSpawned && m_boss == nullptr)
+    {
+        g_clearDelayTimer += 1.0f / 60.0f;
+    }
+    if (m_isBossSpawned && m_boss == nullptr && g_clearDelayTimer >= CLEAR_DELAY)
     {
         m_gameCamera->SetCameraActive(false);
         ShowCursor(TRUE);

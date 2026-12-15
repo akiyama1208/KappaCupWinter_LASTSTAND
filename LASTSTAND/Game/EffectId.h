@@ -17,6 +17,10 @@ namespace EffectId
     constexpr float SCALE_MUZZLE_FLASH = 15.0f;
     constexpr float SCALE_ENEMY_EXPLOSION = 40.0f;
     constexpr float SCALE_HEAL = 30.0f;
+
+    // 敵の爆発：足元からの高さと、消える何秒前に出すか
+    const float EXPLOSION_HEIGHT = 20.0f;
+    const float EXPLOSION_LEAD_TIME = 0.1f;
 }
 
 inline float DefaultEffectScale(int id)
@@ -90,12 +94,13 @@ inline void UpdateEffectRegistration()
 }
 
 // エフェクトを再生する（再生が終わると自動で消える）
+// 戻り値は再生中のエフェクト（再生できなかったときは nullptr）
 // scale は、基準の大きさに掛ける倍率（1.0 でそのまま）
-inline void PlayEffect(int id, const Vector3& position, float scale = 1.0f)
+inline EffectEmitter* PlayEffect(int id, const Vector3& position, float scale = 1.0f)
 {
     if (id < 0 || id >= EffectId::MAX_ID || !EffectRegistered()[id])
     {
-        return;
+        return nullptr;
     }
 
     EffectEmitter* emitter = NewGO<EffectEmitter>(0);
@@ -104,4 +109,5 @@ inline void PlayEffect(int id, const Vector3& position, float scale = 1.0f)
     const float s = DefaultEffectScale(id) * scale;
     emitter->SetScale(Vector3(s, s, s));
     emitter->Play();
+    return emitter;
 }

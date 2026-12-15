@@ -28,7 +28,7 @@ bool Enemy2::Start()
     m_animationClips[enAnimationClip_Hit].SetLoopFlag(false);
 
     m_modelRender.Init("Assets/modelData/MilitaryDrone_TKM/MilitaryDrone.tkm",
-                       m_animationClips, enAnimationClip_Num, enModelUpAxisY);
+        m_animationClips, enAnimationClip_Num, enModelUpAxisY);
     m_modelRender.SetScale(Vector3(m_modelScale, m_modelScale, m_modelScale));
     m_modelRender.SetPosition(Vector3(m_position.x, m_position.y + m_modelOffsetY, m_position.z));
     m_modelRender.Update();
@@ -85,6 +85,11 @@ void Enemy2::Update()
         if (PassedTime(m_deathTimer, deltaTime, 5.75f))
         {
             PlaySE(SoundId::BODY_FALL_LIGHT, SoundVolume::BODY_FALL_LIGHT);
+        }
+        // 消える瞬間に爆発させる（エフェクトの立ち上がりの分だけ少し早めに出す）
+        if (PassedTime(m_deathTimer, deltaTime, m_deathTime - EffectId::EXPLOSION_LEAD_TIME))
+        {
+            PlayEffect(EffectId::ENEMY_EXPLOSION, Vector3(m_position.x, m_position.y + EffectId::EXPLOSION_HEIGHT, m_position.z));
         }
         PlayAnimation();
         m_modelRender.Update();
@@ -266,7 +271,6 @@ void Enemy2::TakeDamage(int damage)
         m_hp = 0;
 
         PlaySE(SoundId::ENEMY_DEAD, SoundVolume::EXISTING);
-        PlayEffect(EffectId::ENEMY_EXPLOSION, GetHitCenter());
 
         m_isDead = true;
         m_isHit = false;
