@@ -272,6 +272,7 @@
     <ClInclude Include="HealItem.h" />
     <ClInclude Include="HowToPlay.h" />
     <ClInclude Include="Player.h" />
+    <ClInclude Include="SoundId.h" />
     <ClInclude Include="stdafx.h" />
     <ClInclude Include="system\system.h" />
     <ClInclude Include="Title.h" />

@@ -29,6 +29,7 @@ private:
         enAnimationClip_Attack,
         enAnimationClip_Death,
         enAnimationClip_Hit,
+        enAnimationClip_WalkBack,
         enAnimationClip_Num
     };
 
@@ -38,7 +39,8 @@ private:
         enAnimationState_Walk,
         enAnimationState_Attack,
         enAnimationState_Death,
-        enAnimationState_Hit
+        enAnimationState_Hit,
+        enAnimationState_WalkBack
     };
 
     void PlayAnimation();

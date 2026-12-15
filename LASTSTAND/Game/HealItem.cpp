@@ -13,9 +13,9 @@ namespace
 	const float SPIN_SPEED = 120.0f;		// 回転速度（度/秒）
 }
 
-void HealItem::TrySpawn(const Vector3& position)
+void HealItem::TrySpawn(const Vector3& position, int percent)
 {
-	if ((rand() % 100) >= Damage::HEAL_DROP_PERCENT)
+	if ((rand() % 100) >= percent)
 	{
 		return;
 	}

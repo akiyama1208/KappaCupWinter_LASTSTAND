@@ -38,6 +38,11 @@ public:
 	{
 		return m_isGameOver && m_deathTimer >= DEATH_ANIM_TIME;
 	}
+	// ゲームクリア時に操作と射撃を止める
+	void SetGameClear()
+	{
+		m_isGameClear = true;
+	}
 	// HPを回復
 	void Heal(int amount);
 	// 弾数を回復
@@ -59,6 +64,7 @@ public:
 	void UpdateReload();
 	// アニメーションを選んで再生する
 	void PlayAnimationByState();
+	int GetMoveClip() const;	// 移動の向きに合った歩き・走りのアニメーションを選ぶ
 	void SetLimitMinX(float x) { m_limitMinX = x; }
 
 
@@ -80,6 +86,12 @@ public:
 		enPlayerClip_CrouchWalk,	// しゃがみ歩き
 		enPlayerClip_HitHeavy,	// 大ダメージ（ジャンプ攻撃など）で倒れる
 		enPlayerClip_Death,		// 死亡
+		enPlayerClip_WalkBack,	// 後ろ歩き（エイム中）
+		enPlayerClip_WalkLeft,	// 左歩き（エイム中）
+		enPlayerClip_WalkRight,	// 右歩き（エイム中）
+		enPlayerClip_RunBack,	// 後ろ走り（エイム中）
+		enPlayerClip_RunLeft,	// 左走り（エイム中）
+		enPlayerClip_RunRight,	// 右走り（エイム中）
 		enPlayerClip_Num,
 	};
 	AnimationClip m_animationClips[enPlayerClip_Num];
@@ -92,18 +104,22 @@ public:
 	CharacterController characterController;
 	Vector3 moveSpeed;
 	Quaternion rotation;
+	Vector3 m_facing = Vector3(1.0f, 0.0f, 0.0f);	// プレイヤーが向いている水平方向
 	int playerState = 0;
 	float m_shootCooldown = 0.0f;
 	// リロード管理
 	bool m_isReloading = false;       // リロード中か
 	float m_reloadTimer = 0.0f;       // リロード経過時間
 	float m_reloadTime = 3.3f;        // リロードにかかる時間（アニメーションの長さに合わせる）
+	bool m_reloadOutSEPlayed = false; // マガジンを抜く音を鳴らしたか
+	bool m_reloadInSEPlayed = false;  // マガジンを入れる音を鳴らしたか
 	int m_ammo = 30;                 // 現在の弾数
 	int m_maxAmmo = 30;              // 最大弾数
 	int m_ammoRecovery = 10;         // 回復する弾数
 	int m_hp = 100;                  // プレイヤーのHP
 	int m_maxHp = 100;
 	bool m_isGameOver = false;       // ゲームオーバー状態
+	bool m_isGameClear = false;      // ゲームクリア状態
 	float m_invincibleTimer = 0.0f;  // ダメージを受けた後の無敵時間
 	static const int BULLET_POOL_SIZE = 30; // プレイヤー弾のプール
 	Bullet* m_bulletPool[BULLET_POOL_SIZE] = {};

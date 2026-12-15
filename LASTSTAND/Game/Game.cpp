@@ -16,6 +16,7 @@
 #include "GameClear.h"
 #include "GameOver.h"
 #include "sound/SoundEngine.h"
+#include "SoundId.h"
 
 namespace
 {
@@ -134,6 +135,9 @@ bool Game::Start()
     // 敵撃破SEを読み込む
     g_soundEngine->ResistWaveFileBank(
         6, "Assets/sound/enemy_dead.wav");
+
+    // 追加した効果音を読み込む
+    RegisterNewSE();
 
     NewGO<Aim>(0, "aim");
 
@@ -291,6 +295,7 @@ void Game::Update()
 
         // ゲームクリア画面を生成
         m_gameClear = NewGO<GameClear>(0, "gameClear");
+        m_player->SetGameClear();
 
         m_gameClear->SetScore(m_score);
 

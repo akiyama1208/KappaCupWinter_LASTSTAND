@@ -18,8 +18,14 @@ namespace Damage
 	// ボス：範囲攻撃（ジャンプの着地。倒れる）
 	constexpr int BOSS_SLAM = 40;
 
-	// 敵が倒れたときに回復アイテムを落とす確率（%）
-	constexpr int HEAL_DROP_PERCENT = 80;
+	// ボスのHPが半分以下になったときの強化
+	constexpr float BOSS_ENRAGE_DAMAGE_RATE = 1.3f;		// ダメージの倍率
+	constexpr float BOSS_ENRAGE_INTERVAL_RATE = 0.75f;	// 攻撃間隔の倍率（小さいほど速い）
+
+	// 敵が倒れたときに回復アイテムを落とす確率（%）エネミー1・2（あとで調整）
+	constexpr int HEAL_DROP_PERCENT = 50;
+	// エネミー3は必ず落とす
+	constexpr int HEAL_DROP_PERCENT_ENEMY3 = 100;
 	// 回復アイテムで回復するHP
 	constexpr int HEAL_AMOUNT = 25;
 }

@@ -1,7 +1,7 @@
 #include "stdafx.h"
 #include "Enemy.h"
 #include "Player.h"
-#include "sound/SoundSource.h"
+#include "SoundId.h"
 #include "Damage.h"
 #include "HealItem.h"
 
@@ -79,12 +79,22 @@ void Enemy::Update()
     if (m_isDead)
     {
         m_deathTimer += 1.0f / 60.0f;
+
+        // 倒れて地面に着く瞬間の音
+        if (PassedTime(m_deathTimer, 1.0f / 60.0f, 1.35f))
+        {
+            PlaySE(SoundId::BODY_KNEE, SoundVolume::BODY_KNEE);
+        }
+        if (PassedTime(m_deathTimer, 1.0f / 60.0f, 2.85f))
+        {
+            PlaySE(SoundId::BODY_FALL_LIGHT, SoundVolume::BODY_FALL_LIGHT);
+        }
         PlayAnimation();
         m_modelRender.Update();
         if (m_deathTimer >= 4.6f)   // 死亡アニメーションの長さ
         {
             // 倒れ終わったら、確率で回復アイテムを落とす
-            HealItem::TrySpawn(m_position);
+            HealItem::TrySpawn(m_position, Damage::HEAL_DROP_PERCENT);
             DeleteGO(this);
         }
         return;
@@ -166,6 +176,7 @@ void Enemy::Update()
             m_hasHit = true;
             OutputDebugStringA("Enemy punch hit!\n");
             m_player->TakeDamage(Damage::ENEMY1_PUNCH);
+            PlaySE(SoundId::ENEMY_PUNCH_HIT, SoundVolume::ENEMY_PUNCH_HIT);
         }
     }
     else if (distance <= detectionRange)
@@ -261,10 +272,7 @@ void Enemy::TakeDamage(int damage)
         m_hp = 0;
 
         // 敵撃破SEを再生
-        SoundSource* se = NewGO<SoundSource>(0);
-        se->Init(6);
-        se->SetVolume(3.5f);
-        se->Play(false);
+        PlaySE(SoundId::ENEMY_DEAD, SoundVolume::EXISTING);
 
         // 死亡アニメーションを始める
         m_isDead = true;
@@ -274,7 +282,10 @@ void Enemy::TakeDamage(int damage)
     }
 
     // 被弾アニメーションを始める（再生中は連続で入らない）
-    if (!m_isHit)
+    // 弾が当たってもたまにしかひるまない（確率はここで調整）
+    const int HIT_REACT_PERCENT = 50;
+
+    if (!m_isHit && (rand() % 100) < HIT_REACT_PERCENT)
     {
         m_isHit = true;
         m_hitTimer = 0.0f;

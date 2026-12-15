@@ -2,7 +2,7 @@
 #include "Enemy2.h"
 #include "Player.h"
 #include "EnemyBulletPool.h"
-#include "sound/SoundSource.h"
+#include "SoundId.h"
 #include "Damage.h"
 #include "HealItem.h"
 
@@ -17,6 +17,8 @@ bool Enemy2::Start()
     m_animationClips[enAnimationClip_Idle].SetLoopFlag(true);
     m_animationClips[enAnimationClip_Walk].Load("Assets/animData/drone_walk.tka");
     m_animationClips[enAnimationClip_Walk].SetLoopFlag(true);
+    m_animationClips[enAnimationClip_WalkBack].Load("Assets/animData/drone_walk_back.tka");
+    m_animationClips[enAnimationClip_WalkBack].SetLoopFlag(true);
     m_animationClips[enAnimationClip_Attack].Load("Assets/animData/drone_attack.tka");
     m_animationClips[enAnimationClip_Attack].SetLoopFlag(false);
     m_animationClips[enAnimationClip_Death].Load("Assets/animData/drone_death.tka");
@@ -73,13 +75,23 @@ void Enemy2::Update()
     {
         m_deathTimer += deltaTime;
         m_animationState = enAnimationState_Death;
+
+        // 倒れて地面に着く瞬間の音
+        if (PassedTime(m_deathTimer, deltaTime, 4.3f))
+        {
+            PlaySE(SoundId::BODY_KNEE, SoundVolume::BODY_KNEE);
+        }
+        if (PassedTime(m_deathTimer, deltaTime, 5.75f))
+        {
+            PlaySE(SoundId::BODY_FALL_LIGHT, SoundVolume::BODY_FALL_LIGHT);
+        }
         PlayAnimation();
         m_modelRender.Update();
 
         if (m_deathTimer >= m_deathTime)
         {
             // 倒れ終わったら、確率で回復アイテムを落とす
-            HealItem::TrySpawn(m_position);
+            HealItem::TrySpawn(m_position, Damage::HEAL_DROP_PERCENT);
             DeleteGO(this);
         }
         return;
@@ -126,7 +138,7 @@ void Enemy2::Update()
         away.y = 0.0f;
         away.Normalize();
         m_moveSpeed = away * m_retreatSpeed;
-        m_animationState = enAnimationState_Walk;
+        m_animationState = enAnimationState_WalkBack;
     }
     else if (distance <= m_attackRange)
     {
@@ -196,6 +208,7 @@ void Enemy2::PlayAnimation()
     case enAnimationState_Attack: m_modelRender.PlayAnimation(enAnimationClip_Attack); break;
     case enAnimationState_Death:  m_modelRender.PlayAnimation(enAnimationClip_Death);  break;
     case enAnimationState_Hit:    m_modelRender.PlayAnimation(enAnimationClip_Hit);    break;
+    case enAnimationState_WalkBack: m_modelRender.PlayAnimation(enAnimationClip_WalkBack); break;
     }
 
     m_previousAnimationState = m_animationState;
@@ -223,10 +236,7 @@ void Enemy2::Shoot()
 
     m_enemyBulletPool->Shoot(muzzle, bulletDirection, Damage::ENEMY2_BULLET);
 
-    SoundSource* se = NewGO<SoundSource>(0);
-    se->Init(4);
-    se->SetVolume(3.5f);
-    se->Play(false);
+    PlaySE(SoundId::ENEMY_SHOOT, SoundVolume::EXISTING);
 }
 
 void Enemy2::Render(RenderContext& rc)
@@ -254,10 +264,7 @@ void Enemy2::TakeDamage(int damage)
     {
         m_hp = 0;
 
-        SoundSource* se = NewGO<SoundSource>(0);
-        se->Init(6);
-        se->SetVolume(3.5f);
-        se->Play(false);
+        PlaySE(SoundId::ENEMY_DEAD, SoundVolume::EXISTING);
 
         m_isDead = true;
         m_isHit = false;

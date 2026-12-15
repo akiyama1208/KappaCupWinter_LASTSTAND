@@ -7,7 +7,7 @@ class HealItem : public IGameObject
 {
 public:
 	// 確率で回復アイテムを出す（敵が倒れたときに呼ぶ）
-	static void TrySpawn(const Vector3& position);
+	static void TrySpawn(const Vector3& position, int percent);
 
 	bool Start() override;
 	void Update() override;

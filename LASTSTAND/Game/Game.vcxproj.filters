@@ -58,6 +58,9 @@
     <Filter Include="system\Damage">
       <UniqueIdentifier>{c7dba87d-e8b9-498e-8bc0-4ca075e886d5}</UniqueIdentifier>
     </Filter>
+    <Filter Include="system\SoundId">
+      <UniqueIdentifier>{db4b301b-49fb-4479-aa49-d844686789cc}</UniqueIdentifier>
+    </Filter>
   </ItemGroup>
   <ItemGroup>
     <ClCompile Include="stdafx.cpp" />
@@ -175,6 +178,9 @@
     </ClInclude>
     <ClInclude Include="Damage.h">
       <Filter>system\Damage</Filter>
+    </ClInclude>
+    <ClInclude Include="SoundId.h">
+      <Filter>system\SoundId</Filter>
     </ClInclude>
   </ItemGroup>
 </Project>

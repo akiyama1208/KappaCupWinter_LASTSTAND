@@ -18,6 +18,10 @@ namespace
     constexpr float BOSS_OFFSET_X = -50.0f;
     constexpr float BOSS_RADIUS = 100.0f;
 
+    // 腰から下（足元）の当たり判定。低い位置を撃った弾も当たるようにする
+    constexpr float BOSS_LOW_OFFSET_Y = 100.0f;
+    constexpr float BOSS_LOW_RADIUS = 130.0f;
+
     // 線分(oldPos→newPos)と球(center, radius)が当たっているか
     bool HitSegmentSphere(
         const Vector3& oldPos,
@@ -178,11 +182,20 @@ void Bullet::Update()
 
     if (boss != nullptr)
     {
+        // 上半身の球
+        const float bossOffsetY = boss->GetHitOffsetY();
+
         Vector3 center = boss->GetPosition();
         center.x += BOSS_OFFSET_X;
-        center.y += BOSS_OFFSET_Y;
+        center.y += BOSS_OFFSET_Y + bossOffsetY;
 
-        if (HitSegmentSphere(oldPosition, newPosition, center, BOSS_RADIUS))
+        // 腰から下の球
+        Vector3 lowCenter = boss->GetPosition();
+        lowCenter.x += BOSS_OFFSET_X;
+        lowCenter.y += BOSS_LOW_OFFSET_Y + bossOffsetY;
+
+        if (HitSegmentSphere(oldPosition, newPosition, center, BOSS_RADIUS) ||
+            HitSegmentSphere(oldPosition, newPosition, lowCenter, BOSS_LOW_RADIUS))
         {
             PlayHitSE();
             boss->TakeDamage(25);

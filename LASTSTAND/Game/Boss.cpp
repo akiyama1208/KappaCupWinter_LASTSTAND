@@ -3,7 +3,7 @@
 #include "Player.h"
 #include "Damage.h"
 #include "EnemyBulletPool.h"
-#include "sound/SoundSource.h"
+#include "SoundId.h"
 
 bool Boss::Start()
 {
@@ -48,6 +48,8 @@ bool Boss::Start()
     m_bossClips[enBossClip_Idle].SetLoopFlag(true);
     m_bossClips[enBossClip_Walk].Load("Assets/animData/boss_walk.tka");
     m_bossClips[enBossClip_Walk].SetLoopFlag(true);
+    m_bossClips[enBossClip_WalkBack].Load("Assets/animData/boss_walk_back.tka");
+    m_bossClips[enBossClip_WalkBack].SetLoopFlag(true);
     m_bossClips[enBossClip_Attack].Load("Assets/animData/boss_attack.tka");
     m_bossClips[enBossClip_Attack].SetLoopFlag(false);
     m_bossClips[enBossClip_Barrage].Load("Assets/animData/boss_barrage.tka");
@@ -90,7 +92,24 @@ void Boss::Update()
         // 死亡中：動かず、死亡アニメーションを再生して、終わったら消す
         m_moveSpeed = Vector3(0.0f, 0.0f, 0.0f);
         m_bossState = enBossClip_Death;
+
+        // 倒された瞬間に撃破SEを1回だけ鳴らす
+        if (m_deathTimer <= 0.0f)
+        {
+            PlaySE(SoundId::BOSS_DEATH, SoundVolume::BOSS_DEATH);
+        }
+
         m_deathTimer += deltaTime;
+
+        // 膝をついたときと、倒れ込んだときの音
+        if (PassedTime(m_deathTimer, deltaTime, 4.4f))
+        {
+            PlaySE(SoundId::BODY_KNEE, SoundVolume::BODY_KNEE);
+        }
+        if (PassedTime(m_deathTimer, deltaTime, 5.8f))
+        {
+            PlaySE(SoundId::BODY_FALL_HEAVY, SoundVolume::BODY_FALL_HEAVY);
+        }
         if (m_deathTimer >= m_deathDuration)
         {
             DeleteGO(this);
@@ -144,7 +163,18 @@ void Boss::Update()
         }
         else if (m_moveSpeed.Length() > 1.0f)
         {
-            m_bossState = enBossClip_Walk;
+            // プレイヤーから離れる向きに動いているときは、後ろ歩きのアニメーション
+            Vector3 toPlayer = m_player->position - m_position;
+            toPlayer.y = 0.0f;
+
+            if (m_moveSpeed.Dot(toPlayer) < 0.0f)
+            {
+                m_bossState = enBossClip_WalkBack;
+            }
+            else
+            {
+                m_bossState = enBossClip_Walk;
+            }
         }
         else
         {
@@ -224,7 +254,16 @@ void Boss::CheckStagger()
         else if (!m_isStaggering && m_attackType == enAttack_None &&
             m_hitCooldown <= 0.0f)
         {
-            StartStagger(0.6f);
+            // 弾が当たってもたまにしかひるまない（確率とひるむ長さ・間隔はここで調整）
+            const int HIT_STAGGER_PERCENT = 15;
+            const float HIT_STAGGER_TIME = 0.4f;
+            const float HIT_STAGGER_COOLDOWN = 5.0f;
+
+            if ((rand() % 100) < HIT_STAGGER_PERCENT)
+            {
+                StartStagger(HIT_STAGGER_TIME);
+                m_hitCooldown = HIT_STAGGER_COOLDOWN;
+            }
         }
     }
     m_lastHp = m_hp;
@@ -333,6 +372,15 @@ void Boss::Attack()
 
     float distance = direction.Length();
 
+    // HPが半分以下になったら、攻撃力を上げて攻撃の間隔を短くする
+    if (!m_isEnraged && m_hp > 0 && m_hp * 2 <= m_maxHp)
+    {
+        m_isEnraged = true;
+        m_damageRate = Damage::BOSS_ENRAGE_DAMAGE_RATE;
+        m_intervalRate = Damage::BOSS_ENRAGE_INTERVAL_RATE;
+        m_slamDamage = (int)(Damage::BOSS_SLAM * m_damageRate);
+    }
+
     // 範囲攻撃のクールタイム
     m_slamCooldownTimer -= deltaTime;
 
@@ -341,9 +389,10 @@ void Boss::Attack()
     {
         m_meleeTimer += deltaTime;
 
-        if (m_meleeTimer >= m_meleeInterval)
+        if (m_meleeTimer >= m_meleeInterval * m_intervalRate)
         {
-            m_player->TakeDamage(Damage::BOSS_MELEE);
+            m_player->TakeDamage((int)(Damage::BOSS_MELEE * m_damageRate));
+            PlaySE(SoundId::BOSS_MELEE, SoundVolume::BOSS_MELEE);
             m_meleeTimer = 0.0f;
         }
     }
@@ -369,7 +418,7 @@ void Boss::Attack()
     // 一定時間ごとに攻撃を選んで始める
     m_shootTimer += deltaTime;
 
-    if (m_shootTimer >= m_attackInterval)
+    if (m_shootTimer >= m_attackInterval * m_intervalRate)
     {
         m_shootTimer = 0.0f;
         StartAttack(ChooseAttack(distance));
@@ -408,7 +457,7 @@ void Boss::StartAttack(EnAttackType type)
 
     if (type == enAttack_Slam)
     {
-        m_slamCooldownTimer = m_slamCooldown;
+        m_slamCooldownTimer = m_slamCooldown * m_intervalRate;
     }
 }
 
@@ -422,7 +471,7 @@ void Boss::UpdateAttack()
         // 通常射撃：1発（左右交互）
         if (m_shotIndex < 1 && m_attackElapsed >= m_normalShotTime)
         {
-            FireShoulderGun(m_normalSideLeft, Damage::BOSS_NORMAL_SHOT, 1.0f);
+            FireShoulderGun(m_normalSideLeft, (int)(Damage::BOSS_NORMAL_SHOT * m_damageRate), 1.0f);
             m_normalSideLeft = !m_normalSideLeft;
             m_shotIndex++;
         }
@@ -437,7 +486,7 @@ void Boss::UpdateAttack()
         // 連射：左・右・左の順に3発
         while (m_shotIndex < 3 && m_attackElapsed >= m_shotTimes[m_shotIndex])
         {
-            FireShoulderGun(m_shotIndex % 2 == 0, Damage::BOSS_BARRAGE_BULLET, 0.0f);
+            FireShoulderGun(m_shotIndex % 2 == 0, (int)(Damage::BOSS_BARRAGE_BULLET * m_damageRate), 0.0f);
             m_shotIndex++;
         }
 
@@ -452,6 +501,7 @@ void Boss::UpdateAttack()
         if (!m_slamLaunched && m_attackElapsed >= m_slamTakeoffTime)
         {
             m_slamLaunched = true;
+            PlaySE(SoundId::JUMP_TAKEOFF, SoundVolume::JUMP_TAKEOFF);
 
             Vector3 toPlayer = m_player->position - m_position;
             toPlayer.y = 0.0f;
@@ -474,6 +524,7 @@ void Boss::UpdateAttack()
         if (!m_hasSlamHit && m_attackElapsed >= m_slamImpactTime)
         {
             m_hasSlamHit = true;
+            PlaySE(SoundId::JUMP_LANDING, SoundVolume::JUMP_LANDING);
 
             Vector3 toPlayer = m_player->position - m_position;
             toPlayer.y = 0.0f;
@@ -519,8 +570,34 @@ void Boss::FireShoulderGun(bool isLeft, int damage, float invincibleTime)
     );
 
     // 発射SE
-    SoundSource* se = NewGO<SoundSource>(0);
-    se->Init(4);
-    se->SetVolume(3.5f);
-    se->Play(false);
+    PlaySE(SoundId::ENEMY_SHOOT, SoundVolume::EXISTING);
+}
+
+// 範囲攻撃中の腰の高さ（待機との差）。0.25秒ごとの値
+float Boss::GetHitOffsetY() const
+{
+    if (m_attackType != enAttack_Slam)
+    {
+        return 0.0f;
+    }
+
+    static const float table[] = {
+        0.0f, 1.0f, -26.0f, -67.0f, 47.0f, 172.0f, 240.0f, 231.0f, 165.0f, 48.0f,
+        -95.0f, -80.0f, -56.0f, -57.0f, -67.0f, -55.0f, -15.0f, 8.0f, 3.0f
+    };
+    const int count = sizeof(table) / sizeof(table[0]);
+
+    float position = m_attackElapsed / 0.25f;
+    if (position <= 0.0f)
+    {
+        return table[0];
+    }
+    if (position >= count - 1)
+    {
+        return table[count - 1];
+    }
+
+    int index = (int)position;
+    float rate = position - index;
+    return table[index] + (table[index + 1] - table[index]) * rate;
 }

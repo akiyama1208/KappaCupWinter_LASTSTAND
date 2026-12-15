@@ -5,6 +5,7 @@
 #include "Enemy2.h"
 #include "Boss.h"
 #include "Aim.h"
+#include "SoundId.h"
 #include "GameCamera.h"
 #include "physics/Physics.h"
 #include <stdio.h>
@@ -18,6 +19,8 @@ namespace
 	const float MUZZLE_FORWARD = 90.0f;		// 弾の発射位置の前方距離
 	const float HIT_ANIM_TIME = 0.6f;		// 被弾アニメーションの長さ
 	const float HEAVY_HIT_TIME = 4.2f;		// 倒れて起き上がるまでの時間（アニメーションの長さ）
+	const float RELOAD_SE_OUT_TIME = 0.75f;	// マガジンを抜く音を鳴らす時間（リロード開始から）
+	const float RELOAD_SE_IN_TIME = 1.95f;	// マガジンを入れる音を鳴らす時間
 }
 
 Player::Player()
@@ -50,6 +53,18 @@ Player::Player()
 	m_animationClips[enPlayerClip_HitHeavy].SetLoopFlag(false);
 	m_animationClips[enPlayerClip_Death].Load("Assets/animData/player_death.tka");
 	m_animationClips[enPlayerClip_Death].SetLoopFlag(false);
+	m_animationClips[enPlayerClip_WalkBack].Load("Assets/animData/player_walk_back.tka");
+	m_animationClips[enPlayerClip_WalkBack].SetLoopFlag(true);
+	m_animationClips[enPlayerClip_WalkLeft].Load("Assets/animData/player_walk_left.tka");
+	m_animationClips[enPlayerClip_WalkLeft].SetLoopFlag(true);
+	m_animationClips[enPlayerClip_WalkRight].Load("Assets/animData/player_walk_right.tka");
+	m_animationClips[enPlayerClip_WalkRight].SetLoopFlag(true);
+	m_animationClips[enPlayerClip_RunBack].Load("Assets/animData/player_run_back.tka");
+	m_animationClips[enPlayerClip_RunBack].SetLoopFlag(true);
+	m_animationClips[enPlayerClip_RunLeft].Load("Assets/animData/player_run_left.tka");
+	m_animationClips[enPlayerClip_RunLeft].SetLoopFlag(true);
+	m_animationClips[enPlayerClip_RunRight].Load("Assets/animData/player_run_right.tka");
+	m_animationClips[enPlayerClip_RunRight].SetLoopFlag(true);
 
 	// 銃つきのスキンモデル（このモデルはY軸が上）
 	m_modelRender.Init("Assets/modelData/navy_player/navy_soldier_gun.tkm",
@@ -111,12 +126,34 @@ void Player::Update()
 		// 死亡アニメーションだけ再生する
 		m_deathTimer += 1.0f / 60.0f;
 
+		// 体が地面に着く瞬間の音
+		if (PassedTime(m_deathTimer, 1.0f / 60.0f, 1.1f))
+		{
+			PlaySE(SoundId::BODY_KNEE, SoundVolume::BODY_KNEE);
+		}
+		if (PassedTime(m_deathTimer, 1.0f / 60.0f, 1.7f))
+		{
+			PlaySE(SoundId::BODY_FALL_LIGHT, SoundVolume::BODY_FALL_LIGHT);
+		}
+
 		// HPバーを空にする
 		m_hpBarRender.SetScale(Vector3(0.001f, 1.0f, 1.0f));
 		m_hpBarBackRender.Update();
 		m_hpBarRender.Update();
 
 		m_modelRender.PlayAnimation(enPlayerClip_Death);
+		m_modelRender.Update();
+		return;
+	}
+
+	// ゲームクリア後は操作・射撃を止めて待機させる
+	if (m_isGameClear)
+	{
+		if (m_aim != nullptr)
+		{
+			m_aim->SetVisible(false);
+		}
+		m_modelRender.PlayAnimation(enPlayerClip_Idle);
 		m_modelRender.Update();
 		return;
 	}
@@ -270,7 +307,7 @@ void Player::PlayAnimationByState()
 	}
 	else if (isMoving)
 	{
-		clip = m_isDash ? enPlayerClip_Run : enPlayerClip_Walk;
+		clip = GetMoveClip();
 	}
 	else if (m_isAiming)
 	{
@@ -278,6 +315,41 @@ void Player::PlayAnimationByState()
 	}
 
 	m_modelRender.PlayAnimation(clip);
+}
+
+// 移動の向きに合った歩き・走りのアニメーションを選ぶ
+// 通常時は移動方向を向くので、前向きのアニメーションになる
+// エイム中はカメラの方向を向いたまま動くので、前後左右で切り替える
+int Player::GetMoveClip() const
+{
+	if (!m_isAiming)
+	{
+		return m_isDash ? enPlayerClip_Run : enPlayerClip_Walk;
+	}
+
+	Vector3 move(moveSpeed.x, 0.0f, moveSpeed.z);
+	move.Normalize();
+
+	// 向いている方向と、その左側の方向
+	const Vector3 forward = m_facing;
+	const Vector3 left(forward.z, 0.0f, -forward.x);
+
+	const float forwardDot = move.Dot(forward);
+	const float leftDot = move.Dot(left);
+
+	if (forwardDot >= 0.5f)
+	{
+		return m_isDash ? enPlayerClip_Run : enPlayerClip_Walk;
+	}
+	if (forwardDot <= -0.5f)
+	{
+		return m_isDash ? enPlayerClip_RunBack : enPlayerClip_WalkBack;
+	}
+	if (leftDot > 0.0f)
+	{
+		return m_isDash ? enPlayerClip_RunLeft : enPlayerClip_WalkLeft;
+	}
+	return m_isDash ? enPlayerClip_RunRight : enPlayerClip_WalkRight;
 }
 
 void Player::Move()
@@ -370,6 +442,8 @@ void Player::Rotation()
 		direction.y = 0.0f;
 		direction.Normalize();
 
+		m_facing = direction;
+
 		rotation.SetRotationYFromDirectionXZ(direction);
 
 		m_modelRender.SetRotation(rotation);
@@ -378,6 +452,9 @@ void Player::Rotation()
 		fabsf(moveSpeed.z) >= 0.001f)
 	{
 		// 通常時は移動方向を向く
+		m_facing = Vector3(moveSpeed.x, 0.0f, moveSpeed.z);
+		m_facing.Normalize();
+
 		rotation.SetRotationYFromDirectionXZ(moveSpeed);
 
 		m_modelRender.SetRotation(rotation);
@@ -434,13 +511,16 @@ void Player::Shoot()
 		return;
 	}
 
-	if (m_ammo <= 0)
+	if (m_shootCooldown > 0.0f)
 	{
 		return;
 	}
 
-	if (m_shootCooldown > 0.0f)
+	// 弾が無いときは空撃ちの音だけ鳴らす
+	if (m_ammo <= 0)
 	{
+		PlaySE(SoundId::PLAYER_DRYFIRE, SoundVolume::PLAYER_DRYFIRE);
+		m_shootCooldown = 0.4f;
 		return;
 	}
 
@@ -451,6 +531,9 @@ void Player::Shoot()
 
 	// 弾数を1発消費
 	m_ammo--;
+
+	// 発射音
+	PlaySE(SoundId::PLAYER_SHOOT, SoundVolume::PLAYER_SHOOT, SoundPitch::PLAYER_SHOOT);
 
 	// 銃口の位置（プレイヤーの向きの前方）
 	Vector3 forward;
@@ -563,6 +646,10 @@ void Player::Reload()
 	m_isReloading = true;
 	m_reloadTimer = m_reloadTime;
 
+	// リロード音は UpdateReload で、アニメーションに合わせて2回鳴らす
+	m_reloadOutSEPlayed = false;
+	m_reloadInSEPlayed = false;
+
 	OutputDebugStringA("Reload Start!\n");
 }
 
@@ -574,6 +661,23 @@ void Player::UpdateReload()
 	}
 
 	m_reloadTimer -= 1.0f / 60.0f;
+
+	// リロード開始からの経過時間
+	const float elapsed = m_reloadTime - m_reloadTimer;
+
+	// マガジンを抜く音（約0.75秒）
+	if (!m_reloadOutSEPlayed && elapsed >= RELOAD_SE_OUT_TIME)
+	{
+		m_reloadOutSEPlayed = true;
+		PlaySE(SoundId::PLAYER_RELOAD_OUT, SoundVolume::PLAYER_RELOAD_OUT);
+	}
+
+	// マガジンを入れる音（約1.95秒）
+	if (!m_reloadInSEPlayed && elapsed >= RELOAD_SE_IN_TIME)
+	{
+		m_reloadInSEPlayed = true;
+		PlaySE(SoundId::PLAYER_RELOAD_IN, SoundVolume::PLAYER_RELOAD_IN);
+	}
 
 	if (m_reloadTimer <= 0.0f)
 	{

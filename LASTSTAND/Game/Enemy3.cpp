@@ -3,6 +3,7 @@
 #include "Player.h"
 #include "Damage.h"
 #include "HealItem.h"
+#include "SoundId.h"
 
 namespace
 {
@@ -102,13 +103,23 @@ void Enemy3::Update()
     if (m_isDead)
     {
         m_deathTimer += deltaTime;
+
+        // 膝をついたときと、倒れ込んだときの音
+        if (PassedTime(m_deathTimer, deltaTime, 4.6f))
+        {
+            PlaySE(SoundId::BODY_KNEE, SoundVolume::BODY_KNEE);
+        }
+        if (PassedTime(m_deathTimer, deltaTime, 5.8f))
+        {
+            PlaySE(SoundId::BODY_FALL_HEAVY, SoundVolume::BODY_FALL_HEAVY);
+        }
         PlayAnimation();
         m_modelRender.Update();
 
         if (m_deathTimer >= DEATH_TIME)
         {
             // 倒れ終わったら、確率で回復アイテムを落とす
-            HealItem::TrySpawn(m_position);
+            HealItem::TrySpawn(m_position, Damage::HEAL_DROP_PERCENT_ENEMY3);
             DeleteGO(this);
         }
         return;
@@ -253,6 +264,9 @@ void Enemy3::UpdateJump()
             m_jumpSpeed = jumpDistance / (JUMP_LAND_TIME - JUMP_TAKEOFF_TIME);
 
             m_jumpPhase = enJumpPhase_Air;
+
+            // 踏み切りの音
+            PlaySE(SoundId::JUMP_TAKEOFF, SoundVolume::JUMP_TAKEOFF);
         }
     }
     else if (m_jumpPhase == enJumpPhase_Air)
@@ -265,6 +279,9 @@ void Enemy3::UpdateJump()
             // 着地
             m_moveSpeed = Vector3(0.0f, 0.0f, 0.0f);
             m_jumpPhase = enJumpPhase_Recover;
+
+            // 着地音（当たったかどうかに関係なく鳴らす）
+            PlaySE(SoundId::JUMP_LANDING, SoundVolume::JUMP_LANDING);
 
             // 着地の瞬間に範囲内にいたらダメージ
             if (!m_hasLandDamage)
@@ -296,20 +313,33 @@ void Enemy3::UpdateJump()
     }
 }
 
-// 空中にいるときの高さ（0〜JUMP_HEIGHT）
+// ジャンプ攻撃中の腰の高さ（待機との差）。0.25秒ごとの値
 float Enemy3::GetJumpHeight() const
 {
-    if (m_jumpPhase != enJumpPhase_Air)
+    if (m_jumpPhase == enJumpPhase_None)
     {
         return 0.0f;
     }
 
-    float u = (m_jumpTimer - JUMP_TAKEOFF_TIME) / (JUMP_LAND_TIME - JUMP_TAKEOFF_TIME);
+    static const float table[] = {
+        0.0f, 1.0f, -13.0f, -34.0f, 40.0f, 145.0f, 202.0f, 195.0f, 139.0f, 41.0f,
+        -48.0f, -40.0f, -28.0f, -29.0f, -34.0f, -28.0f, -8.0f, 7.0f, 2.0f
+    };
+    const int count = sizeof(table) / sizeof(table[0]);
 
-    if (u < 0.0f) u = 0.0f;
-    if (u > 1.0f) u = 1.0f;
+    float position = m_jumpTimer / 0.25f;
+    if (position <= 0.0f)
+    {
+        return table[0];
+    }
+    if (position >= count - 1)
+    {
+        return table[count - 1];
+    }
 
-    return JUMP_HEIGHT * sinf(3.14159265f * u);
+    int index = (int)position;
+    float rate = position - index;
+    return table[index] + (table[index + 1] - table[index]) * rate;
 }
 
 // 弾の当たり判定の中心

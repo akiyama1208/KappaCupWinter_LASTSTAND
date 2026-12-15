@@ -9,6 +9,9 @@ public:
     bool Start() override;
     void Update() override;
 
+    // 弾の当たり判定の高さのずれ（範囲攻撃のジャンプ・しゃがみに合わせる）
+    float GetHitOffsetY() const;
+
 private:
     void Move();
     void Attack();
@@ -113,6 +116,11 @@ private:
     // 近距離攻撃
     float m_meleeTimer = 0.0f;
     float m_meleeInterval = 1.5f;
+
+    // HPが半分以下になったときの強化
+    bool  m_isEnraged = false;
+    float m_damageRate = 1.0f;
+    float m_intervalRate = 1.0f;
 
     // 後退
     float m_retreatDistance = 800.0f;
