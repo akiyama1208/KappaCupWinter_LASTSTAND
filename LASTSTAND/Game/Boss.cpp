@@ -256,32 +256,14 @@ void Boss::CheckStagger()
 
     if (m_hp < m_lastHp && m_hp > 0)
     {
-        // 区切りを越えたか
-        bool crossed = false;
-        for (int i = 0; i < 3; i++)
-        {
-            int threshold = m_maxHp * m_staggerPercent[i] / 100;
-            if (m_lastHp > threshold && m_hp <= threshold)
-            {
-                crossed = true;
-                break;
-            }
-        }
-
-        if (crossed)
-        {
-            // 途中の行動は中止して、長くよろめく
-            m_attackType = enAttack_None;
-            m_shootTimer = 0.0f;
-            StartStagger(1.9f);
-        }
-        else if (!m_isStaggering && m_attackType == enAttack_None &&
+        // HPの区切りでの大きなひるみはなし。弾が当たったときの小さなひるみだけ
+        if (!m_isStaggering && m_attackType == enAttack_None &&
             m_hitCooldown <= 0.0f)
         {
             // 弾が当たってもたまにしかひるまない（確率とひるむ長さ・間隔はここで調整）
-            const int HIT_STAGGER_PERCENT = 15;
+            const int HIT_STAGGER_PERCENT = 25;
             const float HIT_STAGGER_TIME = 0.4f;
-            const float HIT_STAGGER_COOLDOWN = 5.0f;
+            const float HIT_STAGGER_COOLDOWN = 8.0f;
 
             if ((rand() % 100) < HIT_STAGGER_PERCENT)
             {

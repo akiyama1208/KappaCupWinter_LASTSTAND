@@ -12,6 +12,9 @@ namespace
     // 弾の速さの倍率（1.0が元の速さ。大きいほど速い）
     constexpr float BULLET_SPEED_RATE = 1.6f;
 
+    // 弾が飛ぶ最大の距離（これを超えたら消える。短くすると、近づかないと当たらない）
+    constexpr float BULLET_MAX_RANGE = 1250.0f;
+
     constexpr float ENEMY1_OFFSET_Y = 50.0f;
     constexpr float ENEMY1_RADIUS = 100.0f;
     constexpr float ENEMY1_UPPER_OFFSET_Y = 140.0f;
@@ -127,6 +130,13 @@ void Bullet::Update()
     const float deltaTime = 1.0f / 60.0f;
 
     m_elapsedTime += deltaTime;
+
+    // 飛んだ距離が最大を超えたら消す
+    if (m_elapsedTime * m_speed * BULLET_SPEED_RATE >= BULLET_MAX_RANGE)
+    {
+        Deactivate();
+        return;
+    }
 
     if (m_elapsedTime >= m_lifeTime)
     {

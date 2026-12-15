@@ -10,8 +10,8 @@ bool Enemy::Start()
     m_position = Vector3(3000.0f, 0.0f, 50.0f);
     m_moveSpeed = Vector3(0.0f, 0.0f, 0.0f);
 
-    // 接近する速さ（歩きアニメーションに合わせた123より速くして、近づくまでの時間を短くする）
-    m_moveSpeedValue = 220.0f;
+    // 接近する速さ（走りアニメーションの足の動きに合わせた値）
+    m_moveSpeedValue = 260.0f;
 
     // プレイヤーを取得
     m_player = FindGO<Player>("player");
@@ -19,7 +19,7 @@ bool Enemy::Start()
     //アニメーションクリップをロードする
     m_animationClips[enAnimationClip_Idle].Load("Assets/animData/enemy1_idle.tka");
     m_animationClips[enAnimationClip_Idle].SetLoopFlag(true);
-    m_animationClips[enAnimationClip_Walk].Load("Assets/animData/enemy1_walk.tka");
+    m_animationClips[enAnimationClip_Walk].Load("Assets/animData/enemy1_run.tka");
     m_animationClips[enAnimationClip_Walk].SetLoopFlag(true);
     m_animationClips[enAnimationClip_Attack].Load("Assets/animData/enemy1_attack.tka");
     m_animationClips[enAnimationClip_Attack].SetLoopFlag(false);
@@ -210,7 +210,7 @@ void Enemy::Update()
     // 歩いているとき、足が地面に着く瞬間に足音を鳴らす
     UpdateEnemyFootstep(m_footState, m_footTimer, (int)m_animationState,
         m_animationState == enAnimationState_Walk, distance,
-        1.467f, 0.30f, 1.03f,
+        1.033f, 0.23f, 0.76f,
         SoundId::ENEMY1_STEP_FIRST, SoundVolume::ENEMY1_STEP, 1500.0f);
 
     PlayAnimation();
@@ -293,7 +293,7 @@ void Enemy::TakeDamage(int damage)
 
     // 被弾アニメーションを始める（再生中は連続で入らない）
     // 弾が当たってもたまにしかひるまない（確率はここで調整）
-    const int HIT_REACT_PERCENT = 25;
+    const int HIT_REACT_PERCENT = 50;
 
     if (!m_isHit && (rand() % 100) < HIT_REACT_PERCENT)
     {
