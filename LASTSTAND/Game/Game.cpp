@@ -20,6 +20,20 @@
 
 namespace
 {
+    // 空の大きさ（カメラの描ける距離より小さくする。1000で表示できた）
+    constexpr float SKY_SCALE = 1000.0f;
+
+    // 空の明るさ（1.0が元の明るさ。小さくすると暗くなる）
+    constexpr float SKY_LUMINANCE = 0.5f;
+
+    // 太陽（ディレクションライト）の向きと強さ
+    // 向きは「光が進む方向」。まぶしい向きがあるときは、LIGHT_COLOR を下げるか、向きを変える
+    constexpr float LIGHT_DIR_X = 1.0f;
+    constexpr float LIGHT_DIR_Y = -1.0f;
+    constexpr float LIGHT_DIR_Z = -1.0f;
+    constexpr float LIGHT_COLOR = 2.0f;     // 太陽の強さ（小さいほど暗い）
+    constexpr float AMBIENT_LIGHT = 0.6f;   // 環境光（影の部分の明るさ）
+
     // プレイヤーのX座標がこの値以上になったら、最後のエリアに入ったとみなす
     constexpr float BOSS_AREA_ENTER_X = 12500.0f;
 }
@@ -82,6 +96,9 @@ Game::~Game()
 
     // 背景を削除
     DeleteGO(m_bg);
+
+    // 空を削除
+    DeleteGO(m_skyCube);
 
     // ゲームオーバー画面を削除
     DeleteGO(m_gameOver);
@@ -148,6 +165,19 @@ bool Game::Start()
     // 背景生成
     m_bg = NewGO<BackGround>(0, "backGround");
 
+    // 空を生成（種類・大きさ・明るさはここで調整）
+    m_skyCube = NewGO<SkyCube>(0, "skyCube");
+    m_skyCube->SetType(enSkyCubeType_Wild);
+    m_skyCube->SetScale(SKY_SCALE);
+    m_skyCube->SetLuminance(SKY_LUMINANCE);
+
+    // ライトを設定する
+    Vector3 lightDirection(LIGHT_DIR_X, LIGHT_DIR_Y, LIGHT_DIR_Z);
+    lightDirection.Normalize();
+    g_renderingEngine->SetDirectionLight(
+        0, lightDirection, Vector3(LIGHT_COLOR, LIGHT_COLOR, LIGHT_COLOR));
+    g_renderingEngine->SetAmbient(Vector3(AMBIENT_LIGHT, AMBIENT_LIGHT, AMBIENT_LIGHT));
+
     // カメラ生成
     m_gameCamera = NewGO<GameCamera>(0, "gameCamera");
 
@@ -162,6 +192,12 @@ bool Game::Start()
 
 void Game::Update()
 {
+    // 空は常にカメラの位置に置いて、近づけないようにする
+    if (m_skyCube != nullptr)
+    {
+        m_skyCube->SetPosition(g_camera3D->GetPosition());
+    }
+
     // GAME OVER画面でAボタンが押されたか確認
     if (m_gameOver != nullptr && m_gameOver->IsRetry())
     {

@@ -1,6 +1,7 @@
 #pragma once
 
 #include "Level3DRender/LevelRender.h"
+#include "nature/SkyCube.h"
 
 class Player;
 class BackGround;
@@ -28,24 +29,18 @@ private:
 
     Player* m_player = nullptr;
     BackGround* m_bg = nullptr;
+    SkyCube* m_skyCube = nullptr;  
     GameCamera* m_gameCamera = nullptr;
 
-    // 敵
     Enemy* m_enemy = nullptr;
     Enemy2* m_enemy2 = nullptr;
     Enemy3* m_enemy3 = nullptr;
     Boss* m_boss = nullptr;
 
-    // Enemy2の出現管理
     bool m_isEnemy2Spawned = false;
-
-    // Enemy3の出現管理
     bool m_isEnemy3Spawned = false;
-
-    //Bossの出現管理
     bool m_isBossSpawned = false;
 
-    // スコア
     int m_score = 0;
     FontRender m_scoreFontRender;
     SpriteRender m_scoreBackRender;

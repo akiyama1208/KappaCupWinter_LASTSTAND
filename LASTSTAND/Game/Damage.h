@@ -20,7 +20,7 @@ namespace Damage
 
 	// ボスのHPが半分以下になったときの強化
 	constexpr float BOSS_ENRAGE_DAMAGE_RATE = 1.3f;		// ダメージの倍率
-	constexpr float BOSS_ENRAGE_INTERVAL_RATE = 0.75f;	// 攻撃間隔の倍率（小さいほど速い）
+	constexpr float BOSS_ENRAGE_INTERVAL_RATE = 0.5f;	// 攻撃間隔の倍率（小さいほど速い）
 
 	// 敵が倒れたときに回復アイテムを落とす確率（%）エネミー1・2（あとで調整）
 	constexpr int HEAL_DROP_PERCENT = 50;
