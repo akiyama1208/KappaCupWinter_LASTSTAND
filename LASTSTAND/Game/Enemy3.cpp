@@ -47,6 +47,9 @@ bool Enemy3::Start()
     // 通常移動速度
     m_moveSpeedValue = 250.0f;
 
+    // ジャンプ攻撃の間の待ち時間（短くするほど攻撃が増える）
+    m_jumpInterval = 0.8f;
+
     // プレイヤーを取得
     m_player = FindGO<Player>("player");
 

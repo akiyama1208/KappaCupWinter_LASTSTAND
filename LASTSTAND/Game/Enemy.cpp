@@ -10,6 +10,9 @@ bool Enemy::Start()
     m_position = Vector3(3000.0f, 0.0f, 50.0f);
     m_moveSpeed = Vector3(0.0f, 0.0f, 0.0f);
 
+    // 接近する速さ（歩きアニメーションに合わせた123より速くして、近づくまでの時間を短くする）
+    m_moveSpeedValue = 220.0f;
+
     // プレイヤーを取得
     m_player = FindGO<Player>("player");
 
@@ -133,8 +136,8 @@ void Enemy::Update()
 
     float detectionRange = 1500.0f;   // 追跡を始める距離
     float attackRange = 175.0f;    // 攻撃する距離
-    float attackTime = 2.6f;      // 攻撃アニメーションの長さ（秒）
-    float attackWait = 0.5f;      // 攻撃と攻撃の間の待ち時間（秒）
+    float attackTime = 2.2f;      // 攻撃1回の長さ（秒）。アニメーションの終わりを少し短くして間隔を詰める
+    float attackWait = 0.2f;      // 攻撃と攻撃の間の待ち時間（秒）
     float hitTime = 1.43f;        // 被弾アニメーションの長さ（秒）
 
     // 被弾アニメーションの経過時間

@@ -54,8 +54,8 @@ private:
     int                  m_animationState = enAnimationState_Idle;
     int                  m_previousAnimationState = -1;
 
-    Player*              m_player = nullptr;
-    EnemyBulletPool*     m_enemyBulletPool = nullptr;
+    Player* m_player = nullptr;
+    EnemyBulletPool* m_enemyBulletPool = nullptr;
 
     Vector3              m_position = Vector3::Zero;
     Vector3              m_moveSpeed = Vector3::Zero;
@@ -69,7 +69,7 @@ private:
     float                m_attackRange = 1800.0f;      // この距離以内なら止まって撃つ
     float                m_retreatDistance = 1000.0f;  // これより近づかれたら離れる
     float                m_retreatSpeed = 150.0f;
-    float                m_attackInterval = 2.5f;
+    float                m_attackInterval = 1.8f;
     float                m_attackTimer = 0.0f;
     float                m_shootDelay = 0.8f;       // 攻撃アニメ開始から発射までの時間（反動のピーク）
     float                m_attackElapsed = 0.0f;
@@ -85,7 +85,7 @@ private:
 
     int                  m_hp = 100;
     int                  m_maxHp = 100;
-    const wchar_t*       m_hpLabel = L"ENEMY HP";
+    const wchar_t* m_hpLabel = L"ENEMY HP";
     Vector3              m_hpFontPosition = Vector3(-250.0f, 500.0f, 0.0f);
     FontRender           m_hpFontRender;
     SpriteRender         m_hpBarBackRender;

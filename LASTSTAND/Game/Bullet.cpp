@@ -9,18 +9,23 @@
 
 namespace
 {
+    // 弾の速さの倍率（1.0が元の速さ。大きいほど速い）
+    constexpr float BULLET_SPEED_RATE = 1.6f;
+
     constexpr float ENEMY1_OFFSET_Y = 50.0f;
     constexpr float ENEMY1_RADIUS = 100.0f;
+    constexpr float ENEMY1_UPPER_OFFSET_Y = 140.0f;
 
     constexpr float ENEMY3_RADIUS = 125.0f;
+    constexpr float ENEMY3_UPPER_OFFSET_Y = 130.0f;
 
     constexpr float BOSS_OFFSET_Y = 225.0f;
-    constexpr float BOSS_OFFSET_X = -50.0f;
-    constexpr float BOSS_RADIUS = 100.0f;
+    constexpr float BOSS_RADIUS = 140.0f;
+    constexpr float BOSS_MID_OFFSET_Y = 160.0f;
 
     // 腰から下（足元）の当たり判定。低い位置を撃った弾も当たるようにする
     constexpr float BOSS_LOW_OFFSET_Y = 100.0f;
-    constexpr float BOSS_LOW_RADIUS = 130.0f;
+    constexpr float BOSS_LOW_RADIUS = 150.0f;
 
     // 線分(oldPos→newPos)と球(center, radius)が当たっているか
     bool HitSegmentSphere(
@@ -130,7 +135,7 @@ void Bullet::Update()
     }
 
     Vector3 oldPosition = m_position;
-    Vector3 newPosition = m_position + m_direction * m_speed * deltaTime;
+    Vector3 newPosition = m_position + m_direction * (m_speed * BULLET_SPEED_RATE) * deltaTime;
 
     // 敵1との当たり判定
     Enemy* enemy = FindGO<Enemy>("enemy");
@@ -140,7 +145,12 @@ void Bullet::Update()
         Vector3 center = enemy->GetPosition();
         center.y += ENEMY1_OFFSET_Y;
 
-        if (HitSegmentSphere(oldPosition, newPosition, center, ENEMY1_RADIUS))
+        // 頭のあたりの球も調べる（上を狙った弾が抜けないように）
+        Vector3 upperCenter = enemy->GetPosition();
+        upperCenter.y += ENEMY1_UPPER_OFFSET_Y;
+
+        if (HitSegmentSphere(oldPosition, newPosition, center, ENEMY1_RADIUS) ||
+            HitSegmentSphere(oldPosition, newPosition, upperCenter, ENEMY1_RADIUS))
         {
             PlayHitSE();
             enemy->TakeDamage(25);
@@ -168,7 +178,12 @@ void Bullet::Update()
 
     if (enemy3 != nullptr && !enemy3->IsDead())
     {
-        if (HitSegmentSphere(oldPosition, newPosition, enemy3->GetHitCenter(), ENEMY3_RADIUS))
+        // 頭のあたりの球も調べる
+        Vector3 upperCenter = enemy3->GetHitCenter();
+        upperCenter.y += ENEMY3_UPPER_OFFSET_Y;
+
+        if (HitSegmentSphere(oldPosition, newPosition, enemy3->GetHitCenter(), ENEMY3_RADIUS) ||
+            HitSegmentSphere(oldPosition, newPosition, upperCenter, ENEMY3_RADIUS))
         {
             PlayHitSE();
             enemy3->TakeDamage(25);
@@ -185,16 +200,20 @@ void Bullet::Update()
         // 上半身の球
         const float bossOffsetY = boss->GetHitOffsetY();
 
+        // ボスの向きによって位置がずれないように、横のずらしはせず、球を大きくして覆う
         Vector3 center = boss->GetPosition();
-        center.x += BOSS_OFFSET_X;
         center.y += BOSS_OFFSET_Y + bossOffsetY;
+
+        // 胸のあたりの球
+        Vector3 midCenter = boss->GetPosition();
+        midCenter.y += BOSS_MID_OFFSET_Y + bossOffsetY;
 
         // 腰から下の球
         Vector3 lowCenter = boss->GetPosition();
-        lowCenter.x += BOSS_OFFSET_X;
         lowCenter.y += BOSS_LOW_OFFSET_Y + bossOffsetY;
 
         if (HitSegmentSphere(oldPosition, newPosition, center, BOSS_RADIUS) ||
+            HitSegmentSphere(oldPosition, newPosition, midCenter, BOSS_RADIUS) ||
             HitSegmentSphere(oldPosition, newPosition, lowCenter, BOSS_LOW_RADIUS))
         {
             PlayHitSE();
