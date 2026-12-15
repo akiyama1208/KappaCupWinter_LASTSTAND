@@ -182,6 +182,30 @@ void Boss::Update()
         }
     }
 
+    // 歩いているとき、足が地面に着く瞬間に足音を鳴らす
+    {
+        Vector3 toPlayerFoot = m_player->position - m_position;
+        toPlayerFoot.y = 0.0f;
+        float footDistance = toPlayerFoot.Length();
+
+        if (m_bossState == enBossClip_Walk)
+        {
+            UpdateEnemyFootstep(m_footState, m_footTimer, (int)m_bossState, true, footDistance,
+                2.033f, 0.45f, 1.47f,
+                SoundId::BOSS_STEP_FIRST, SoundVolume::BOSS_STEP, 3000.0f);
+        }
+        else if (m_bossState == enBossClip_WalkBack)
+        {
+            UpdateEnemyFootstep(m_footState, m_footTimer, (int)m_bossState, true, footDistance,
+                1.4f, 0.30f, 1.00f,
+                SoundId::BOSS_STEP_FIRST, SoundVolume::BOSS_STEP, 3000.0f);
+        }
+        else
+        {
+            m_footState = -1;
+        }
+    }
+
     // 状態が変わったときだけ、アニメーションを再生する
     if (m_bossState != m_prevBossState)
     {

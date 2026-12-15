@@ -206,6 +206,13 @@ void Enemy::Update()
     modelPosition.y += 75.0f;
 
     m_modelRender.SetPosition(modelPosition);
+
+    // 歩いているとき、足が地面に着く瞬間に足音を鳴らす
+    UpdateEnemyFootstep(m_footState, m_footTimer, (int)m_animationState,
+        m_animationState == enAnimationState_Walk, distance,
+        1.467f, 0.30f, 1.03f,
+        SoundId::ENEMY1_STEP_FIRST, SoundVolume::ENEMY1_STEP, 1500.0f);
+
     PlayAnimation();
     m_modelRender.Update();
 }
@@ -286,7 +293,7 @@ void Enemy::TakeDamage(int damage)
 
     // 被弾アニメーションを始める（再生中は連続で入らない）
     // 弾が当たってもたまにしかひるまない（確率はここで調整）
-    const int HIT_REACT_PERCENT = 50;
+    const int HIT_REACT_PERCENT = 25;
 
     if (!m_isHit && (rand() % 100) < HIT_REACT_PERCENT)
     {

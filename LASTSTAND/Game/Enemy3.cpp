@@ -67,7 +67,7 @@ bool Enemy3::Start()
 
     // モデル
     m_modelRender.Init("Assets/modelData/piston_mech_bruiser_LOD/piston_mech_bruiser_20k.tkm",
-        m_animationClips, enAnimationClip_Num, enModelUpAxisY);
+                       m_animationClips, enAnimationClip_Num, enModelUpAxisY);
     m_modelRender.SetPosition(Vector3(m_position.x, m_position.y + 100.0f, m_position.z));
     m_modelRender.Update();
 
@@ -186,8 +186,8 @@ void Enemy3::Update()
             m_animationState = enAnimationState_Hit;
         }
         else if (m_jumpCooldown <= 0.0f &&
-            distance >= m_jumpMinRange &&
-            distance <= m_jumpStartRange)
+                 distance >= m_jumpMinRange &&
+                 distance <= m_jumpStartRange)
         {
             StartJump();
             UpdateJump();
@@ -212,6 +212,13 @@ void Enemy3::Update()
     modelPosition.y += 100.0f;
 
     m_modelRender.SetPosition(modelPosition);
+
+    // 歩いているとき、足が地面に着く瞬間に足音を鳴らす
+    UpdateEnemyFootstep(m_footState, m_footTimer, (int)m_animationState,
+        m_animationState == enAnimationState_Walk, distance,
+        2.033f, 0.60f, 1.62f,
+        SoundId::ENEMY3_STEP_FIRST, SoundVolume::ENEMY3_STEP, 2500.0f);
+
     PlayAnimation();
     m_modelRender.Update();
 }

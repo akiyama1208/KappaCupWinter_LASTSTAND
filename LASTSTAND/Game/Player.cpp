@@ -21,6 +21,16 @@ namespace
 	const float HEAVY_HIT_TIME = 4.2f;		// 倒れて起き上がるまでの時間（アニメーションの長さ）
 	const float RELOAD_SE_OUT_TIME = 0.75f;	// マガジンを抜く音を鳴らす時間（リロード開始から）
 	const float RELOAD_SE_IN_TIME = 1.95f;	// マガジンを入れる音を鳴らす時間
+
+	// 足が地面に着く時間（アニメーションの長さ、1回目、2回目）
+	struct FootstepTiming
+	{
+		int clip;
+		float duration;
+		float first;
+		float second;
+		float volume;
+	};
 }
 
 Player::Player()
@@ -315,6 +325,75 @@ void Player::PlayAnimationByState()
 	}
 
 	m_modelRender.PlayAnimation(clip);
+
+	UpdateFootstep(clip);
+}
+
+// 歩き・走りのアニメーションで、足が地面に着く瞬間に足音を鳴らす
+void Player::UpdateFootstep(int clip)
+{
+	const FootstepTiming timings[] = {
+		{ enPlayerClip_Walk,       1.667f, 0.50f, 1.33f, SoundVolume::FOOTSTEP_WALK },
+		{ enPlayerClip_Run,        0.700f, 0.17f, 0.53f, SoundVolume::FOOTSTEP_RUN },
+		{ enPlayerClip_RunFire,    0.700f, 0.17f, 0.53f, SoundVolume::FOOTSTEP_RUN },
+		{ enPlayerClip_CrouchWalk, 1.667f, 0.37f, 1.20f, SoundVolume::FOOTSTEP_CROUCH },
+		{ enPlayerClip_WalkBack,   1.267f, 0.20f, 0.83f, SoundVolume::FOOTSTEP_WALK },
+		{ enPlayerClip_WalkLeft,   1.267f, 0.43f, 1.07f, SoundVolume::FOOTSTEP_WALK },
+		{ enPlayerClip_WalkRight,  1.267f, 0.27f, 0.90f, SoundVolume::FOOTSTEP_WALK },
+		{ enPlayerClip_RunBack,    0.700f, 0.20f, 0.55f, SoundVolume::FOOTSTEP_RUN },
+		{ enPlayerClip_RunLeft,    0.700f, 0.23f, 0.58f, SoundVolume::FOOTSTEP_RUN },
+		{ enPlayerClip_RunRight,   0.733f, 0.20f, 0.57f, SoundVolume::FOOTSTEP_RUN },
+	};
+
+	const FootstepTiming* timing = nullptr;
+	for (const FootstepTiming& t : timings)
+	{
+		if (t.clip == clip)
+		{
+			timing = &t;
+			break;
+		}
+	}
+
+	// 歩き・走り以外、または空中のときは鳴らさない
+	if (timing == nullptr || !characterController.IsOnGround())
+	{
+		m_footClip = -1;
+		return;
+	}
+
+	// アニメーションが切り替わったら、最初から数え直す
+	if (m_footClip != clip)
+	{
+		m_footClip = clip;
+		m_footTimer = 0.0f;
+	}
+
+	const float deltaTime = 1.0f / 60.0f;
+	const float previous = m_footTimer;
+	m_footTimer += deltaTime;
+
+	bool wrapped = false;
+	if (m_footTimer >= timing->duration)
+	{
+		m_footTimer -= timing->duration;
+		wrapped = true;
+	}
+
+	const float times[2] = { timing->first, timing->second };
+	for (float t : times)
+	{
+		bool crossed = wrapped
+			? (t > previous || t <= m_footTimer)
+			: (t > previous && t <= m_footTimer);
+
+		if (crossed)
+		{
+			int index = rand() % SoundId::FOOTSTEP_COUNT;
+			float pitch = 0.95f + (rand() % 11) * 0.01f;
+			PlaySE(SoundId::FOOTSTEP_FIRST + index, timing->volume, pitch);
+		}
+	}
 }
 
 // 移動の向きに合った歩き・走りのアニメーションを選ぶ

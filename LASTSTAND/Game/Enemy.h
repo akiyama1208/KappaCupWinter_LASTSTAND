@@ -88,6 +88,9 @@ protected:
 
     Player* m_player = nullptr;
 
+    int   m_footState = -1;       // 足音を数えているアニメーション
+    float m_footTimer = 0.0f;     // その経過時間
+
     float m_moveSpeedValue = 123.0f;   // 歩きのアニメーションに合わせた速さ
 
     // HP

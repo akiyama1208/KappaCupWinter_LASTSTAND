@@ -25,6 +25,12 @@ namespace SoundId
     constexpr int JUMP_TAKEOFF = 16;    // ジャンプ攻撃の踏み切り（金属音）
     constexpr int BOSS_DEATH = 19;
     constexpr int BODY_KNEE = 21;          // 膝をついた音
+    constexpr int FOOTSTEP_FIRST = 30;     // プレイヤーの足音（30〜35の6種類）
+    constexpr int FOOTSTEP_COUNT = 6;
+    constexpr int ENEMY1_STEP_FIRST = 40;  // 敵1の足音（40〜43）
+    constexpr int ENEMY3_STEP_FIRST = 50;  // 敵3の足音（50〜53）
+    constexpr int BOSS_STEP_FIRST = 60;    // ボスの足音（60〜63）
+    constexpr int ENEMY_STEP_COUNT = 4;
 }
 
 namespace SoundVolume
@@ -37,6 +43,12 @@ namespace SoundVolume
     constexpr float ENEMY_PUNCH_HIT = 2.0f;
     constexpr float BOSS_MELEE = 2.0f;
     constexpr float BODY_KNEE = 2.0f;
+    constexpr float FOOTSTEP_WALK = 1.2f;
+    constexpr float FOOTSTEP_RUN = 1.8f;
+    constexpr float FOOTSTEP_CROUCH = 0.6f;
+    constexpr float ENEMY1_STEP = 1.5f;
+    constexpr float ENEMY3_STEP = 2.5f;
+    constexpr float BOSS_STEP = 3.0f;
     constexpr float BODY_FALL_LIGHT = 2.0f;
     constexpr float BODY_FALL_HEAVY = 2.5f;
     constexpr float JUMP_LANDING = 2.5f;
@@ -67,6 +79,56 @@ inline bool PassedTime(float timer, float deltaTime, float time)
     return timer - deltaTime < time && timer >= time;
 }
 
+// 敵の足音：歩きアニメーション中、足が地面に着く時間（t1, t2）に鳴らす
+// footState / timer は敵ごとに持つ。state が変わったら数え直す。active が false のときは鳴らさない
+// 敵がプレイヤーから遠いほど小さくなる（maxDistance で聞こえなくなる）
+inline void UpdateEnemyFootstep(
+    int& footState, float& timer, int state, bool active, float distance,
+    float duration, float t1, float t2,
+    int firstBank, float volume, float maxDistance)
+{
+    if (!active)
+    {
+        footState = -1;
+        return;
+    }
+
+    if (footState != state)
+    {
+        footState = state;
+        timer = 0.0f;
+    }
+
+    const float deltaTime = 1.0f / 60.0f;
+    const float previous = timer;
+    timer += deltaTime;
+
+    bool wrapped = false;
+    if (timer >= duration)
+    {
+        timer -= duration;
+        wrapped = true;
+    }
+
+    float rate = 1.0f - distance / maxDistance;
+    if (rate <= 0.0f)
+    {
+        return;
+    }
+
+    const float times[2] = { t1, t2 };
+    for (float t : times)
+    {
+        bool crossed = wrapped ? (t > previous || t <= timer) : (t > previous && t <= timer);
+        if (crossed)
+        {
+            int index = rand() % 4;
+            float pitch = 0.95f + (rand() % 11) * 0.01f;
+            PlaySE(firstBank + index, volume * rate, pitch);
+        }
+    }
+}
+
 // 新しい効果音を読み込む（Game の初期化で1回呼ぶ）
 inline void RegisterNewSE()
 {
@@ -82,4 +144,22 @@ inline void RegisterNewSE()
     g_soundEngine->ResistWaveFileBank(SoundId::JUMP_LANDING, "Assets/sound/jump_landing.wav");
     g_soundEngine->ResistWaveFileBank(SoundId::JUMP_TAKEOFF, "Assets/sound/jump_takeoff.wav");
     g_soundEngine->ResistWaveFileBank(SoundId::BOSS_DEATH, "Assets/sound/boss_death.wav");
+
+    for (int i = 0; i < SoundId::FOOTSTEP_COUNT; i++)
+    {
+        char path[64];
+        sprintf_s(path, "Assets/sound/player_step_%d.wav", i + 1);
+        g_soundEngine->ResistWaveFileBank(SoundId::FOOTSTEP_FIRST + i, path);
+    }
+
+    for (int i = 0; i < SoundId::ENEMY_STEP_COUNT; i++)
+    {
+        char path[64];
+        sprintf_s(path, "Assets/sound/enemy1_step_%d.wav", i + 1);
+        g_soundEngine->ResistWaveFileBank(SoundId::ENEMY1_STEP_FIRST + i, path);
+        sprintf_s(path, "Assets/sound/enemy3_step_%d.wav", i + 1);
+        g_soundEngine->ResistWaveFileBank(SoundId::ENEMY3_STEP_FIRST + i, path);
+        sprintf_s(path, "Assets/sound/boss_step_%d.wav", i + 1);
+        g_soundEngine->ResistWaveFileBank(SoundId::BOSS_STEP_FIRST + i, path);
+    }
 }

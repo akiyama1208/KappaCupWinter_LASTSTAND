@@ -64,6 +64,7 @@ public:
 	void UpdateReload();
 	// アニメーションを選んで再生する
 	void PlayAnimationByState();
+	void UpdateFootstep(int clip);	// 足が地面に着く瞬間に足音を鳴らす
 	int GetMoveClip() const;	// 移動の向きに合った歩き・走りのアニメーションを選ぶ
 	void SetLimitMinX(float x) { m_limitMinX = x; }
 
@@ -108,6 +109,8 @@ public:
 	int playerState = 0;
 	float m_shootCooldown = 0.0f;
 	// リロード管理
+	int m_footClip = -1;              // 足音を数えているアニメーション
+	float m_footTimer = 0.0f;         // そのアニメーションの経過時間
 	bool m_isReloading = false;       // リロード中か
 	float m_reloadTimer = 0.0f;       // リロード経過時間
 	float m_reloadTime = 3.3f;        // リロードにかかる時間（アニメーションの長さに合わせる）
