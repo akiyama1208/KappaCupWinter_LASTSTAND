@@ -61,6 +61,9 @@
     <Filter Include="system\SoundId">
       <UniqueIdentifier>{db4b301b-49fb-4479-aa49-d844686789cc}</UniqueIdentifier>
     </Filter>
+    <Filter Include="system\EffectId">
+      <UniqueIdentifier>{9755a43c-6876-4994-8d2b-571d15651618}</UniqueIdentifier>
+    </Filter>
   </ItemGroup>
   <ItemGroup>
     <ClCompile Include="stdafx.cpp" />
@@ -181,6 +184,9 @@
     </ClInclude>
     <ClInclude Include="SoundId.h">
       <Filter>system\SoundId</Filter>
+    </ClInclude>
+    <ClInclude Include="EffectId.h">
+      <Filter>system\EffectId</Filter>
     </ClInclude>
   </ItemGroup>
 </Project>

@@ -17,6 +17,7 @@
 #include "GameOver.h"
 #include "sound/SoundEngine.h"
 #include "SoundId.h"
+#include "EffectId.h"
 
 namespace
 {
@@ -192,6 +193,9 @@ bool Game::Start()
 
 void Game::Update()
 {
+    // エフェクトの読み込み（エンジンの準備ができてから）
+    UpdateEffectRegistration();
+
     // 空は常にカメラの位置に置いて、近づけないようにする
     if (m_skyCube != nullptr)
     {

@@ -3,6 +3,7 @@
 #include "Player.h"
 #include "EnemyBulletPool.h"
 #include "SoundId.h"
+#include "EffectId.h"
 #include "Damage.h"
 #include "HealItem.h"
 
@@ -27,7 +28,7 @@ bool Enemy2::Start()
     m_animationClips[enAnimationClip_Hit].SetLoopFlag(false);
 
     m_modelRender.Init("Assets/modelData/MilitaryDrone_TKM/MilitaryDrone.tkm",
-        m_animationClips, enAnimationClip_Num, enModelUpAxisY);
+                       m_animationClips, enAnimationClip_Num, enModelUpAxisY);
     m_modelRender.SetScale(Vector3(m_modelScale, m_modelScale, m_modelScale));
     m_modelRender.SetPosition(Vector3(m_position.x, m_position.y + m_modelOffsetY, m_position.z));
     m_modelRender.Update();
@@ -265,6 +266,7 @@ void Enemy2::TakeDamage(int damage)
         m_hp = 0;
 
         PlaySE(SoundId::ENEMY_DEAD, SoundVolume::EXISTING);
+        PlayEffect(EffectId::ENEMY_EXPLOSION, GetHitCenter());
 
         m_isDead = true;
         m_isHit = false;

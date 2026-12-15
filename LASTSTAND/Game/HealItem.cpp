@@ -2,6 +2,7 @@
 #include "HealItem.h"
 #include "Player.h"
 #include "Damage.h"
+#include "EffectId.h"
 #include <stdlib.h>
 #include <math.h>
 
@@ -67,6 +68,7 @@ void HealItem::Update()
 	if (diff.Length() < PICKUP_RADIUS)
 	{
 		m_player->Heal(Damage::HEAL_AMOUNT);
+		PlayEffect(EffectId::HEAL, Vector3(m_player->position.x, m_player->position.y + 80.0f, m_player->position.z));
 		DeleteGO(this);
 	}
 }

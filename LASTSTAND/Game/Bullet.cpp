@@ -4,6 +4,7 @@
 #include "Enemy2.h"
 #include "Enemy3.h"
 #include "Boss.h"
+#include "EffectId.h"
 #include "physics/Physics.h"
 #include "sound/SoundSource.h"
 
@@ -13,7 +14,7 @@ namespace
     constexpr float BULLET_SPEED_RATE = 1.6f;
 
     // 弾が飛ぶ最大の距離（これを超えたら消える。短くすると、近づかないと当たらない）
-    constexpr float BULLET_MAX_RANGE = 1250.0f;
+    constexpr float BULLET_MAX_RANGE = 1200.0f;
 
     constexpr float ENEMY1_OFFSET_Y = 50.0f;
     constexpr float ENEMY1_RADIUS = 100.0f;
@@ -163,6 +164,7 @@ void Bullet::Update()
             HitSegmentSphere(oldPosition, newPosition, upperCenter, ENEMY1_RADIUS))
         {
             PlayHitSE();
+            PlayEffect(EffectId::HIT_SPARK, newPosition);
             enemy->TakeDamage(25);
             Deactivate();
             return;
@@ -177,6 +179,7 @@ void Bullet::Update()
         if (HitSegmentSphere(oldPosition, newPosition, enemy2->GetHitCenter(), enemy2->GetHitRadius()))
         {
             PlayHitSE();
+            PlayEffect(EffectId::HIT_SPARK, newPosition);
             enemy2->TakeDamage(25);
             Deactivate();
             return;
@@ -196,6 +199,7 @@ void Bullet::Update()
             HitSegmentSphere(oldPosition, newPosition, upperCenter, ENEMY3_RADIUS))
         {
             PlayHitSE();
+            PlayEffect(EffectId::HIT_SPARK, newPosition);
             enemy3->TakeDamage(25);
             Deactivate();
             return;
@@ -227,6 +231,7 @@ void Bullet::Update()
             HitSegmentSphere(oldPosition, newPosition, lowCenter, BOSS_LOW_RADIUS))
         {
             PlayHitSE();
+            PlayEffect(EffectId::HIT_SPARK, newPosition);
             boss->TakeDamage(25);
             Deactivate();
             return;

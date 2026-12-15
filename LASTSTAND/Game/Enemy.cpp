@@ -2,6 +2,7 @@
 #include "Enemy.h"
 #include "Player.h"
 #include "SoundId.h"
+#include "EffectId.h"
 #include "Damage.h"
 #include "HealItem.h"
 
@@ -283,6 +284,7 @@ void Enemy::TakeDamage(int damage)
 
         // 敵撃破SEを再生
         PlaySE(SoundId::ENEMY_DEAD, SoundVolume::EXISTING);
+        PlayEffect(EffectId::ENEMY_EXPLOSION, Vector3(m_position.x, m_position.y + 80.0f, m_position.z));
 
         // 死亡アニメーションを始める
         m_isDead = true;
@@ -293,7 +295,7 @@ void Enemy::TakeDamage(int damage)
 
     // 被弾アニメーションを始める（再生中は連続で入らない）
     // 弾が当たってもたまにしかひるまない（確率はここで調整）
-    const int HIT_REACT_PERCENT = 50;
+    const int HIT_REACT_PERCENT = 25;
 
     if (!m_isHit && (rand() % 100) < HIT_REACT_PERCENT)
     {

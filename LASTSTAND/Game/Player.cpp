@@ -6,6 +6,7 @@
 #include "Boss.h"
 #include "Aim.h"
 #include "SoundId.h"
+#include "EffectId.h"
 #include "GameCamera.h"
 #include "physics/Physics.h"
 #include <stdio.h>
@@ -624,6 +625,9 @@ void Player::Shoot()
 	Vector3 bulletPosition = position;
 	bulletPosition.y += m_isCrouching ? MUZZLE_HEIGHT_CROUCH : MUZZLE_HEIGHT;
 	bulletPosition += forward * MUZZLE_FORWARD;
+
+	// 銃口の光
+	PlayEffect(EffectId::MUZZLE_FLASH, bulletPosition);
 
 	// 弾の発射方向
 	Vector3 direction;
