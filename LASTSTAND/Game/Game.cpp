@@ -1,4 +1,6 @@
 #include "stdafx.h"
+#include "SceneSound.h"
+#include "HudLayout.h"
 #include "Game.h"
 #include "BackGround.h"
 #include "Player.h"
@@ -20,6 +22,8 @@
 #include "EffectId.h"
 #include "TimeLimit.h"
 #include "ScoreResult.h"
+#include "PlayerArea.h"
+#include "AmmoHud.h"
 
 namespace
 {
@@ -41,8 +45,12 @@ namespace
     constexpr float LIGHT_COLOR = 2.0f;     // 太陽の強さ（小さいほど暗い）
     constexpr float AMBIENT_LIGHT = 0.6f;   // 環境光（影の部分の明るさ）
 
+    // 画面の上の表示（文字の画像）。ゲームの開始で作り、終わりで消す
+    SpriteRender* g_playerLabel = nullptr;
+    SpriteRender* g_scoreLabel = nullptr;
+
     // プレイヤーのX座標がこの値以上になったら、最後のエリアに入ったとみなす
-    constexpr float BOSS_AREA_ENTER_X = 12500.0f;
+    constexpr float BOSS_AREA_ENTER_X = PlayerArea::BOSS_AREA_ENTER_X;
 
     // 敵の出現順。1体倒すと、次の敵が出る。増やしたいときはここに足す
     enum EnWaveType
@@ -56,24 +64,26 @@ namespace
     {
         EnWaveType type;
         float      x;     // 出現するX座標
+        float      back;  // 出現した位置から、プレイヤーが後ろへ下がれる距離（障害物を使わせたい範囲に合わせる）
     };
 
     const Wave WAVES[] =
     {
-        { enWave_Enemy1,  3000.0f },
-        { enWave_Enemy1,  4500.0f },
-        { enWave_Enemy2,  6000.0f },
-        { enWave_Enemy1,  7500.0f },
-        { enWave_Enemy2,  8500.0f },
-        { enWave_Enemy3, 10000.0f },
+        { enWave_Enemy1,  3000.0f, 2000.0f },
+        { enWave_Enemy1,  4500.0f, 2000.0f },
+        { enWave_Enemy2,  6000.0f, 1800.0f },
+        { enWave_Enemy1,  7500.0f, 2000.0f },
+        { enWave_Enemy2,  8500.0f, 1800.0f },
+        { enWave_Enemy3, 10000.0f, 1500.0f },
     };
     constexpr int WAVE_COUNT = sizeof(WAVES) / sizeof(WAVES[0]);
 
     // 倒したときの点数（敵1, 敵2, 敵3）
-    constexpr int WAVE_SCORE[] = { 100, 200, 300 };
+    constexpr int WAVE_SCORE[] = { 1000, 2000, 3000 };
 
     // クリア時の時間ボーナス：残り1秒ごとの点数
-    constexpr int TIME_BONUS_PER_SECOND = 10;
+    constexpr int TIME_BONUS_PER_SECOND = 100;
+    constexpr int BOSS_SCORE = 10000;
 
     // スコア画面に出す内訳
     int g_killScore = 0;      // 敵を倒した点
@@ -153,43 +163,63 @@ Game::~Game()
 
     // 制限時間を削除
     DeleteGO(FindGO<TimeLimit>("timeLimit"));
+    DeleteGO(FindGO<AmmoHud>("ammoHud"));
 
     // スコア画面を削除
     DeleteGO(FindGO<ScoreResult>("scoreResult"));
 
     // ゲームクリア画面を削除
     DeleteGO(m_gameClear);
+
+    PlayerArea::Unlock();
+
+    delete g_playerLabel;
+    g_playerLabel = nullptr;
+    delete g_scoreLabel;
+    g_scoreLabel = nullptr;
 }
 
 bool Game::Start()
 {
+    PlayerArea::Unlock();
+
+    // ゲーム中のBGM（タイトルなどのBGMは、ここで止まる）
+    SceneSound::PlayBgm(SceneSound::enSound_GameBgm);
+
     // スコア初期化
     m_score = 0;
 
-    // スコア表示位置
+    // スコアの板（結果画面と同じ板）
+    const float plateScale = HudLayout::SCORE_PLATE_WIDTH / 1600.0f;
+    const float plateLeft = HudLayout::SCORE_PLATE_X - HudLayout::SCORE_PLATE_WIDTH * 0.5f;
+    m_scoreBackRender.Init("Assets/sprite/result_plate.dds", 1600.0f, 152.0f);
+    m_scoreBackRender.SetPosition(Vector3(HudLayout::SCORE_PLATE_X, HudLayout::SCORE_PLATE_Y, 0.0f));
+    m_scoreBackRender.SetScale(Vector3(plateScale, plateScale, 1.0f));
+    m_scoreBackRender.Update();
+
+    // 「スコア」の文字（画像）
+    delete g_scoreLabel;
+    g_scoreLabel = new SpriteRender();
+    g_scoreLabel->Init("Assets/sprite/label_score.dds", 188.0f, 68.0f);
+    g_scoreLabel->SetPivot(Vector2(0.0f, 0.5f));
+    g_scoreLabel->SetPosition(Vector3(plateLeft + HudLayout::SCORE_LABEL_OFFSET_X, HudLayout::SCORE_PLATE_Y, 0.0f));
+    g_scoreLabel->SetScale(Vector3(HudLayout::SCORE_LABEL_SCALE, HudLayout::SCORE_LABEL_SCALE, 1.0f));
+    g_scoreLabel->Update();
+
+    // スコアの数字（金色。FontRenderの位置は文字の上なので、板の中心より少し上に置く）
     m_scoreFontRender.SetPosition(
-        Vector3(500.0f, 480.0f, 0.0f)
+        Vector3(plateLeft + HudLayout::SCORE_VALUE_OFFSET_X, HudLayout::SCORE_PLATE_Y + HudLayout::FONT_CENTER_DROP, 0.0f)
     );
+    m_scoreFontRender.SetColor(Vector4(1.0f, 0.88f, 0.3f, 1.0f));
+    m_scoreFontRender.SetText(L"000000");
 
-    m_scoreFontRender.SetText(L"SCORE : 000000");
-
-    // スコア背景
-    m_scoreBackRender.Init(
-        "Assets/sprite/white.dds",
-        330.0f,
-        55.0f
-    );
-
-    m_scoreBackRender.SetPivot(Vector2(0.0f, 0.5f));
-
-    m_scoreBackRender.SetPosition(
-        Vector3(500.0f, 470.0f, 0.0f)
-    );
-
-    // 背景を半透明の黒にする
-    m_scoreBackRender.SetMulColor(
-        Vector4(0.0f, 0.0f, 0.0f, 0.7f)
-    );
+    // プレイヤーのHPの文字（画像）
+    delete g_playerLabel;
+    g_playerLabel = new SpriteRender();
+    g_playerLabel->Init("Assets/sprite/hud_player.dds", 284.0f, HudLayout::HP_LABEL_HEIGHT);
+    g_playerLabel->SetPivot(Vector2(0.0f, 0.5f));
+    g_playerLabel->SetPosition(Vector3(HudLayout::PLAYER_LABEL_X, HudLayout::PLAYER_LABEL_Y, 0.0f));
+    g_playerLabel->Update();
 
     // 命中SEを読み込む
     g_soundEngine->ResistWaveFileBank(
@@ -240,6 +270,7 @@ bool Game::Start()
 
     // 制限時間を生成
     NewGO<TimeLimit>(0, "timeLimit");
+    NewGO<AmmoHud>(0, "ammoHud");
 
     // 敵は、Updateで順番に出す
     g_waveIndex = 0;
@@ -407,6 +438,9 @@ void Game::Update()
     {
         const Vector3 spawnPosition(WAVES[g_waveIndex].x, 0.0f, 50.0f);
 
+        // この敵のあいだ、プレイヤーが下がれる限界を決める（前の敵の限界より、後ろには戻さない）
+        PlayerArea::SetRetreatLimit(WAVES[g_waveIndex].x - WAVES[g_waveIndex].back);
+
         switch (WAVES[g_waveIndex].type)
         {
         case enWave_Enemy1:
@@ -440,6 +474,12 @@ void Game::Update()
 
         m_boss = NewGO<Boss>(0, "boss");
         m_isBossSpawned = true;
+
+        // 最後のエリアから出られないようにする
+        PlayerArea::Lock();
+
+        // ボス戦のBGMに切り替える
+        SceneSound::PlayBgm(SceneSound::enSound_BossBgm);
         g_clearDelayTimer = 0.0f;
 
         OutputDebugStringA("Boss Spawn End\n");
@@ -450,8 +490,8 @@ void Game::Update()
     {
         if (FindGO<Boss>("boss") == nullptr)
         {
-            m_score += 1000;
-            g_bossScore = 1000;
+            m_score += BOSS_SCORE;
+            g_bossScore = BOSS_SCORE;
             m_boss = nullptr;
 
             // 残り時間をスコアに加える（ここで時間も止める）
@@ -495,7 +535,7 @@ void Game::Update()
     swprintf_s(
         scoreText,
         64,
-        L"SCORE : %06d",
+        L"%06d",
         m_score
     );
 
@@ -504,9 +544,19 @@ void Game::Update()
 
 void Game::Render(RenderContext& rc)
 {
-    // スコア背景
+    // スコアの板、文字、数字
     m_scoreBackRender.Draw(rc);
 
-    // スコア
+    if (g_scoreLabel != nullptr)
+    {
+        g_scoreLabel->Draw(rc);
+    }
+
     m_scoreFontRender.Draw(rc);
+
+    // プレイヤーのHPの文字
+    if (g_playerLabel != nullptr)
+    {
+        g_playerLabel->Draw(rc);
+    }
 }

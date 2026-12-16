@@ -48,6 +48,9 @@ public:
     }
 
 protected:
+    // HPの文字とバーを用意する（Startで呼ぶ）
+    void InitHpUi(const char* labelPath, float labelWidth, const Vector4& barColor);
+
     ModelRender m_modelRender;
     CharacterController m_characterController;
 
@@ -77,18 +80,12 @@ protected:
     EnAnimationState m_animationState = enAnimationState_Idle;
     EnAnimationState m_previousAnimationState = enAnimationState_Death;
 
-    // 敵のHP表示
-    FontRender m_hpFontRender;
+    // 敵のHPの文字（画像）
+    SpriteRender m_hpLabelRender;
 
     // 敵のHPバー
     SpriteRender m_hpBarBackRender;
     SpriteRender m_hpBarRender;
-
-    // HP表示位置
-    Vector3 m_hpFontPosition = Vector3(-250.0f, 500.0f, 0.0f);
-
-    // HP表示の名前
-    const wchar_t* m_hpLabel = L"ENEMY HP";
 
     Vector3 m_position;
     Vector3 m_moveSpeed;

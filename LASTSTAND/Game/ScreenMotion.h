@@ -54,14 +54,17 @@ public:
     void Update() override;
     void Render(RenderContext& rc) override;
 
-    // 見えてくるまでの時間（秒）。NewGOのすぐあとに呼ぶ
-    void Init(float fadeTime)
+    // fadeTime：見えてくるまでの時間（秒）
+    // holdTime：見えてくる前に、真っ暗なまま待つ時間（秒）。NewGOのすぐあとに呼ぶ
+    void Init(float fadeTime, float holdTime = 0.0f)
     {
         m_fadeTime = fadeTime;
+        m_holdTime = holdTime;
     }
 
 private:
     SpriteRender m_sprite;
     float m_fadeTime = 0.8f;
+    float m_holdTime = 0.0f;
     float m_timer = 0.0f;
 };

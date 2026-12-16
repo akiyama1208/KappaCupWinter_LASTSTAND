@@ -32,8 +32,9 @@ private:
     int m_score = 0;
     FontRender m_scoreFontRender;
 
-    // スコア背景
+    // スコアの板と、「スコア」の文字（画像）
     SpriteRender m_scoreBackRender;
+    SpriteRender m_scoreLabelRender;
 
     float m_timer = 0.0f;
 };

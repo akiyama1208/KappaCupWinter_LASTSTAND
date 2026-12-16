@@ -73,6 +73,21 @@
     <Filter Include="system\ScreenMotion">
       <UniqueIdentifier>{04257239-7ac5-4855-8c9c-4de127260289}</UniqueIdentifier>
     </Filter>
+    <Filter Include="system\PlayerArea">
+      <UniqueIdentifier>{7127f321-778b-4768-a48a-f2d425e4e53c}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="system\HudLayout">
+      <UniqueIdentifier>{805a2f41-ae3a-41b8-a5e2-9011c4c13a74}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="system\AmmoHud">
+      <UniqueIdentifier>{a6c8c32d-dcc0-4c54-8362-dea5191a5463}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="system\DigitText">
+      <UniqueIdentifier>{ce8c2467-b8c8-4677-ac7f-c204614f3f1f}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="system\SceneSound">
+      <UniqueIdentifier>{93370eac-1f0a-4442-a05e-adca0fd039d8}</UniqueIdentifier>
+    </Filter>
   </ItemGroup>
   <ItemGroup>
     <ClCompile Include="stdafx.cpp" />
@@ -139,6 +154,12 @@
     </ClCompile>
     <ClCompile Include="ScreenMotion.cpp">
       <Filter>system\ScreenMotion</Filter>
+    </ClCompile>
+    <ClCompile Include="AmmoHud.cpp">
+      <Filter>system\AmmoHud</Filter>
+    </ClCompile>
+    <ClCompile Include="DigitText.cpp">
+      <Filter>system\DigitText</Filter>
     </ClCompile>
   </ItemGroup>
   <ItemGroup>
@@ -214,6 +235,21 @@
     </ClInclude>
     <ClInclude Include="ScreenMotion.h">
       <Filter>system\ScreenMotion</Filter>
+    </ClInclude>
+    <ClInclude Include="PlayerArea.h">
+      <Filter>system\PlayerArea</Filter>
+    </ClInclude>
+    <ClInclude Include="HudLayout.h">
+      <Filter>system\HudLayout</Filter>
+    </ClInclude>
+    <ClInclude Include="AmmoHud.h">
+      <Filter>system\AmmoHud</Filter>
+    </ClInclude>
+    <ClInclude Include="DigitText.h">
+      <Filter>system\DigitText</Filter>
+    </ClInclude>
+    <ClInclude Include="SceneSound.h">
+      <Filter>system\SceneSound</Filter>
     </ClInclude>
   </ItemGroup>
 </Project>

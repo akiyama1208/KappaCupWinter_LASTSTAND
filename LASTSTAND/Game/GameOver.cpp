@@ -1,4 +1,6 @@
 #include "stdafx.h"
+#include "SceneSound.h"
+#include "HudLayout.h"
 #include "GameOver.h"
 #include "ScreenMotion.h"
 #include <cmath>
@@ -12,7 +14,12 @@ namespace
     // 位置（画面の中心が原点、上がプラス）
     constexpr float BANNER_Y = 300.0f;
     constexpr float BANNER_START_Y = 900.0f;    // 文字が落ちてくる前の高さ
-    constexpr float SCORE_Y = -60.0f;           // スコアの帯の中心
+    constexpr float SCORE_Y = -60.0f;           // スコアの板の中心
+    constexpr float SCORE_PLATE_WIDTH = 900.0f;
+    constexpr float SCORE_LABEL_OFFSET_X = 90.0f;    // 板の左端から、「スコア」の左端まで
+    constexpr float SCORE_LABEL_SCALE = 1.0f;
+    constexpr float SCORE_VALUE_OFFSET_X = 420.0f;   // 板の左端から、数字の左端まで
+    constexpr float SCORE_FONT_SCALE = 1.8f;
     constexpr float BUTTON_Y = -380.0f;
     constexpr float BUTTON_SCALE = 0.6f;
 
@@ -67,6 +74,8 @@ GameOver::~GameOver()
 
 bool GameOver::Start()
 {
+    SceneSound::PlayBgm(SceneSound::enSound_OverBgm, SceneSound::OVER_HOLD);
+
     m_spriteRender.Init(
         "Assets/sprite/over_bg.dds",
         1920.0f,
@@ -75,38 +84,39 @@ bool GameOver::Start()
 
     m_bannerRender.Init("Assets/sprite/over_banner.dds", 1200.0f, 368.0f);
     m_buttonRender.Init("Assets/sprite/button_title.dds", 1088.0f, 364.0f);
-    m_timer = 0.0f;
+    m_timer = -SceneSound::OVER_HOLD;
 
     m_buttonRender.SetPosition(Vector3(0.0f, BUTTON_Y, 0.0f));
     m_buttonRender.SetScale(Vector3(BUTTON_SCALE, BUTTON_SCALE, 1.0f));
 
-    //スコア背景
-    m_scoreBackRender.Init(
-        "Assets/sprite/white.dds",
-        500.0f,
-        100.0f
-    );
-
-    m_scoreBackRender.SetPosition(
-        Vector3(0.0f, SCORE_Y, 0.0f)
-    );
-
-    m_scoreBackRender.SetMulColor(
-        Vector4(0.0f, 0.0f, 0.0f, 0.7f)
-    );
+    // スコアの板（結果画面と同じ板）
+    constexpr float plateScale = SCORE_PLATE_WIDTH / 1600.0f;
+    constexpr float plateLeft = -SCORE_PLATE_WIDTH * 0.5f;
+    m_scoreBackRender.Init("Assets/sprite/result_plate.dds", 1600.0f, 152.0f);
+    m_scoreBackRender.SetPosition(Vector3(0.0f, SCORE_Y, 0.0f));
+    m_scoreBackRender.SetScale(Vector3(plateScale, plateScale, 1.0f));
     m_scoreBackRender.Update();
 
-    //スコア（文字の中心が、帯の中心に来るように、少し上に置く）
+    // 「スコア」の文字（画像）
+    m_scoreLabelRender.Init("Assets/sprite/label_score.dds", 188.0f, 68.0f);
+    m_scoreLabelRender.SetPivot(Vector2(0.0f, 0.5f));
+    m_scoreLabelRender.SetPosition(Vector3(plateLeft + SCORE_LABEL_OFFSET_X, SCORE_Y, 0.0f));
+    m_scoreLabelRender.SetScale(Vector3(SCORE_LABEL_SCALE, SCORE_LABEL_SCALE, 1.0f));
+    m_scoreLabelRender.Update();
+
+    // スコアの数字（金色。FontRenderの位置は文字の上なので、板の中心より上に置く）
     m_scoreFontRender.SetPosition(
-        Vector3(-200.0f, SCORE_Y + 30.0f, 0.0f)
+        Vector3(plateLeft + SCORE_VALUE_OFFSET_X, SCORE_Y + SCORE_FONT_SCALE * HudLayout::FONT_CENTER_DROP, 0.0f)
     );
+    m_scoreFontRender.SetScale(SCORE_FONT_SCALE);
+    m_scoreFontRender.SetColor(Vector4(1.0f, 0.88f, 0.3f, 1.0f));
 
     // 火の粉が昇る動きと、暗い画面から見えてくる動き
     ScreenParticles* particles = NewGO<ScreenParticles>(5, "overParticles");
     particles->SetType(enParticle_Ember);
 
     ScreenFade* fade = NewGO<ScreenFade>(20);
-    fade->Init(0.8f);
+    fade->Init(0.8f, SceneSound::OVER_HOLD);
 
     return true;
 }
@@ -156,15 +166,16 @@ void GameOver::Update()
     swprintf_s(
         scoreText,
         64,
-        L"SCORE : %06d",
+        L"%06d",
         m_score
     );
 
     m_scoreFontRender.SetText(scoreText);
 
     // Aボタンでリトライ
-    if (m_timer >= INPUT_READY_TIME && g_pad[0]->IsTrigger(enButtonA))
+    if (m_timer >= INPUT_READY_TIME && g_pad[0]->IsTrigger(enButtonA) && !m_isRetry)
     {
+        SceneSound::PlayEffect(SceneSound::enSound_Decide);
         m_isRetry = true;
     }
 }
@@ -174,10 +185,9 @@ void GameOver::Render(RenderContext& rc)
     m_spriteRender.Draw(rc);
     m_bannerRender.Draw(rc);
 
-    // スコア背景
+    // スコアの板、文字、数字
     m_scoreBackRender.Draw(rc);
-
-    // スコア文字
+    m_scoreLabelRender.Draw(rc);
     m_scoreFontRender.Draw(rc);
 
     if (m_timer >= BUTTON_DELAY)

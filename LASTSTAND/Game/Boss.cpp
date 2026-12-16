@@ -1,10 +1,18 @@
 #include "stdafx.h"
+#include "HudLayout.h"
 #include "Boss.h"
 #include "Player.h"
 #include "Damage.h"
 #include "EnemyBulletPool.h"
 #include "SoundId.h"
 #include "EffectId.h"
+#include "SceneSound.h"
+
+namespace
+{
+    // ボスの爆発音を、爆発エフェクトから遅らせる時間（秒）
+    constexpr float BOSS_EXPLOSION_SOUND_DELAY = 0.4f;
+}
 
 bool Boss::Start()
 {
@@ -15,20 +23,7 @@ bool Boss::Start()
 
     // HP表示
     m_slamDamage = Damage::BOSS_SLAM;
-    m_hpLabel = L"BOSS HP";
-    m_hpFontPosition = Vector3(-250.0f, 450.0f, 0.0f);
-
-    // HPバー背景
-    m_hpBarBackRender.Init("Assets/sprite/white.dds", 300.0f, 20.0f);
-    m_hpBarBackRender.SetPivot(Vector2(0.0f, 0.5f));
-    m_hpBarBackRender.SetPosition(Vector3(-30.0f, 430.0f, 0.0f));
-    m_hpBarBackRender.SetMulColor(Vector4(0.3f, 0.3f, 0.3f, 1.0f));
-
-    // HPバー本体
-    m_hpBarRender.Init("Assets/sprite/white.dds", 300.0f, 20.0f);
-    m_hpBarRender.SetPivot(Vector2(0.0f, 0.5f));
-    m_hpBarRender.SetPosition(Vector3(-30.0f, 430.0f, 0.0f));
-    m_hpBarRender.SetMulColor(Vector4(1.0f, 0.0f, 0.0f, 1.0f));
+    InitHpUi("Assets/sprite/hud_boss.dds", 164.0f, Vector4(1.0f, 0.0f, 0.0f, 1.0f));
 
     // 初期位置
     m_position = Vector3(15600.0f, 0.0f, 50.0f);
@@ -81,8 +76,16 @@ void Boss::Update()
         return;
     }
 
+    // プレイヤーがゲームオーバーなら、攻撃や移動はやめる。いまのアニメーションは最後まで再生する
     if (m_player->IsGameOver())
     {
+        if (m_bossState == enBossClip_Walk || m_bossState == enBossClip_WalkBack)
+        {
+            m_bossState = enBossClip_Idle;
+            m_modelRender.PlayAnimation(m_bossState);
+            m_prevBossState = m_bossState;
+        }
+        m_modelRender.Update();
         return;
     }
 
@@ -98,6 +101,7 @@ void Boss::Update()
         if (m_deathTimer <= 0.0f)
         {
             PlaySE(SoundId::BOSS_DEATH, SoundVolume::BOSS_DEATH);
+            SceneSound::StopBgm();
         }
 
         m_deathTimer += deltaTime;
@@ -111,6 +115,16 @@ void Boss::Update()
         {
             PlaySE(SoundId::BODY_FALL_HEAVY, SoundVolume::BODY_FALL_HEAVY);
         }
+        // ボスの爆発音（エフェクトが出る瞬間に合わせる）
+        // 音が早いときは BOSS_EXPLOSION_SOUND_DELAY を大きくする（遅いときは小さく、または負の数にする）
+        const float explosionSoundTime = (IsEffectRegistered(EffectId::BOSS_DEATH)
+            ? m_deathDuration - EffectId::BOSS_DEATH_START_BEFORE_END
+            : m_deathDuration - EffectId::EXPLOSION_LEAD_TIME) + BOSS_EXPLOSION_SOUND_DELAY;
+        if (PassedTime(m_deathTimer, deltaTime, explosionSoundTime))
+        {
+            SceneSound::PlayEffect(SceneSound::enSound_BossExplosion);
+        }
+
         // 死亡演出（boss_death.efk があれば、それを使う。なければ、消える瞬間に爆発）
         if (IsEffectRegistered(EffectId::BOSS_DEATH))
         {
@@ -564,7 +578,10 @@ void Boss::UpdateAttack()
             }
         }
 
-        if (m_attackElapsed >= m_slamDuration)
+        // アニメーションを最後まで再生してから終わる（途中で待機に切り替わらないように）
+        const bool isAnimationFinished =
+            m_attackElapsed >= m_slamImpactTime && !m_modelRender.IsPlayingAnimation();
+        if (isAnimationFinished || m_attackElapsed >= m_slamDuration)
         {
             m_attackType = enAttack_None;
         }

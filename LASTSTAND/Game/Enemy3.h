@@ -10,13 +10,18 @@ public:
     // 弾の当たり判定用の中心（ジャンプ中は高さが上がる）
     Vector3 GetHitCenter() const;
 
-    // 空中にいるか（ジャンプで飛んでいる間は、弾が当たらない）
+    // ジャンプ攻撃の、予備動作から、着地して立ち上がるまでの少しの間（この間は、弾が当たらない）
     bool IsInAir() const
     {
-        return m_jumpPhase == enJumpPhase_Air;
+        return m_jumpPhase == enJumpPhase_Windup ||
+               m_jumpPhase == enJumpPhase_Air ||
+               (m_jumpPhase == enJumpPhase_Recover && m_jumpTimer < LAND_TIME + LAND_INVINCIBLE_TIME);
     }
 
 private:
+    static constexpr float LAND_TIME = 2.37f;               // 着地の時間（アニメーションの秒）
+    static constexpr float LAND_INVINCIBLE_TIME = 1.0f;     // 着地してから、弾が当たらない時間
+
     // ジャンプ攻撃の段階
     enum EnJumpPhase
     {

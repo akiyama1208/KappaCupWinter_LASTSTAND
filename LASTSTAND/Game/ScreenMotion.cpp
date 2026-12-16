@@ -144,14 +144,16 @@ void ScreenFade::Update()
 {
     m_timer += 1.0f / 60.0f;
 
-    const float rate = m_timer / m_fadeTime;
+    // 待ち時間のあいだは真っ暗なまま
+    const float rate = (m_timer - m_holdTime) / m_fadeTime;
     if (rate >= 1.0f)
     {
         DeleteGO(this);
         return;
     }
 
-    m_sprite.SetMulColor(Vector4(0.0f, 0.0f, 0.0f, 1.0f - rate));
+    const float alpha = (rate <= 0.0f) ? 1.0f : 1.0f - rate;
+    m_sprite.SetMulColor(Vector4(0.0f, 0.0f, 0.0f, alpha));
     m_sprite.Update();
 }
 

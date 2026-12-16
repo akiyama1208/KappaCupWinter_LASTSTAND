@@ -12,13 +12,16 @@ public:
     // 弾の当たり判定の高さのずれ（範囲攻撃のジャンプ・しゃがみに合わせる）
     float GetHitOffsetY() const;
 
-    // 範囲攻撃のジャンプで飛んでいるか（飛んでいる間は、弾が当たらない）
+    // 範囲攻撃の、予備動作から、着地して立ち上がるまでの少しの間（この間は、弾が当たらない）
     bool IsInAir() const
     {
-        return m_attackType == enAttack_Slam && m_slamLaunched && !m_hasSlamHit;
+        return m_attackType == enAttack_Slam &&
+            (!m_hasSlamHit || m_attackElapsed < m_slamImpactTime + SLAM_LAND_INVINCIBLE_TIME);
     }
 
 private:
+    static constexpr float SLAM_LAND_INVINCIBLE_TIME = 1.0f;   // 着地してから、弾が当たらない時間
+
     void Move();
     void Attack();
 
@@ -91,7 +94,7 @@ private:
 
     // 範囲攻撃
     float m_slamImpactTime = 2.37f;              // 着地して衝撃が出る時間
-    float m_slamDuration = 4.6f;
+    float m_slamDuration = 8.0f;                 // 範囲攻撃の最大の長さ（アニメーションが終わったら、その前に終わる）
     float m_slamRange = 1800.0f;                 // この距離以内なら範囲攻撃を選ぶ
     float m_slamRadius = 500.0f;                 // 着地点から衝撃の届く範囲
     float m_slamTakeoffTime = 0.93f;             // 踏み切る時間
@@ -134,6 +137,6 @@ private:
     float m_approachMargin = 200.0f;
 
     // ボスが動けるエリア
-    Vector3 m_areaMin = Vector3(14000.0f, 0.0f, -1000.0f);
-    Vector3 m_areaMax = Vector3(16000.0f, 0.0f, 1000.0f);
+    Vector3 m_areaMin = Vector3(14000.0f, 0.0f, -1400.0f);
+    Vector3 m_areaMax = Vector3(16000.0f, 0.0f, 1400.0f);
 };

@@ -230,9 +230,11 @@
   </ItemDefinitionGroup>
   <ItemGroup>
     <ClCompile Include="Aim.cpp" />
+    <ClCompile Include="AmmoHud.cpp" />
     <ClCompile Include="BackGround.cpp" />
     <ClCompile Include="Boss.cpp" />
     <ClCompile Include="Bullet.cpp" />
+    <ClCompile Include="DigitText.cpp" />
     <ClCompile Include="Enemy.cpp" />
     <ClCompile Include="Enemy2.cpp" />
     <ClCompile Include="Enemy3.cpp" />
@@ -259,10 +261,12 @@
   </ItemGroup>
   <ItemGroup>
     <ClInclude Include="Aim.h" />
+    <ClInclude Include="AmmoHud.h" />
     <ClInclude Include="BackGround.h" />
     <ClInclude Include="Boss.h" />
     <ClInclude Include="Bullet.h" />
     <ClInclude Include="Damage.h" />
+    <ClInclude Include="DigitText.h" />
     <ClInclude Include="EffectId.h" />
     <ClInclude Include="Enemy.h" />
     <ClInclude Include="Enemy2.h" />
@@ -275,7 +279,10 @@
     <ClInclude Include="GameOver.h" />
     <ClInclude Include="HealItem.h" />
     <ClInclude Include="HowToPlay.h" />
+    <ClInclude Include="HudLayout.h" />
     <ClInclude Include="Player.h" />
+    <ClInclude Include="PlayerArea.h" />
+    <ClInclude Include="SceneSound.h" />
     <ClInclude Include="ScoreResult.h" />
     <ClInclude Include="ScreenMotion.h" />
     <ClInclude Include="SoundId.h" />

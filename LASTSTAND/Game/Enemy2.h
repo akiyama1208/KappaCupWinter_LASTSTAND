@@ -51,6 +51,8 @@ private:
     };
 
     void PlayAnimation();
+    void UpdateAimPitch(float distance, float deltaTime);
+    void ApplyModelTransform();
     Vector3 GetMuzzlePosition() const;
     void Shoot();
 
@@ -61,14 +63,17 @@ private:
     int                  m_animationState = enAnimationState_Idle;
     int                  m_previousAnimationState = -1;
 
-    Player* m_player = nullptr;
-    EnemyBulletPool* m_enemyBulletPool = nullptr;
+    Player*              m_player = nullptr;
+    EnemyBulletPool*     m_enemyBulletPool = nullptr;
 
     Vector3              m_position = Vector3::Zero;
     Vector3              m_spawnPosition = Vector3::Zero;
     bool                 m_hasSpawnPosition = false;
     Vector3              m_moveSpeed = Vector3::Zero;
-    Quaternion           m_rotation = Quaternion::Identity;
+    Quaternion           m_rotation = Quaternion::Identity;        // 向き（左右だけ）
+    Quaternion           m_modelRotation = Quaternion::Identity;   // モデルの向き（左右＋銃口の上下）
+    Vector3              m_modelPosition = Vector3::Zero;          // モデルの位置（傾きで体がずれないように補正した値）
+    float                m_aimPitch = 0.0f;                        // 銃口を下へ向ける角度（ラジアン）
     float                m_moveSpeedValue = 120.0f;
 
     float                m_modelScale = 0.5f;       // モデルの大きさ（高さ約950 → 約475）。当たり判定もこの値に連動する
@@ -94,9 +99,7 @@ private:
 
     int                  m_hp = 100;
     int                  m_maxHp = 100;
-    const wchar_t* m_hpLabel = L"ENEMY HP";
-    Vector3              m_hpFontPosition = Vector3(-250.0f, 500.0f, 0.0f);
-    FontRender           m_hpFontRender;
+    SpriteRender         m_hpLabelRender;           // HPの文字（画像）
     SpriteRender         m_hpBarBackRender;
     SpriteRender         m_hpBarRender;
 };

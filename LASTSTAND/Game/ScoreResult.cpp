@@ -1,5 +1,7 @@
 #include "stdafx.h"
+#include "SceneSound.h"
 #include "ScoreResult.h"
+#include "HudLayout.h"
 #include "ScreenMotion.h"
 #include <cstdio>
 #include <cmath>
@@ -72,7 +74,7 @@ namespace
     constexpr float VALUE_X = PLATE_X + 40.0f;                              // 数字の左端
     constexpr float FIRST_Y = 290.0f;
     constexpr float TOTAL_GAP = -25.0f;        // 最後の項目と合計の間の空き
-    constexpr float TEXT_CENTER_OFFSET = 30.0f;   // FontRenderの位置は文字の上。中心より、これだけ上に指定する
+    constexpr float TEXT_CENTER_OFFSET = HudLayout::FONT_CENTER_DROP;   // FontRenderの位置は文字の上。中心より、これだけ上に指定する
     constexpr float LOGO_X = 0.0f;
     constexpr float LOGO_Y = 450.0f;
     constexpr float LOGO_SCALE = 0.42f;
@@ -87,9 +89,9 @@ namespace
     constexpr float BUTTON_SCALE = 0.4f;
 
     // ランクの基準（合計点）
-    constexpr int RANK_S_SCORE = 3000;
-    constexpr int RANK_A_SCORE = 2500;
-    constexpr int RANK_B_SCORE = 2000;
+    constexpr int RANK_S_SCORE = 30000;
+    constexpr int RANK_A_SCORE = 25000;
+    constexpr int RANK_B_SCORE = 20000;
 
     // ハイスコアを保存するファイル（ゲームを実行する場所に作られる）
     const char* HIGH_SCORE_FILE = "highscore.dat";
@@ -158,6 +160,9 @@ void ScoreResult::AddItem(EnScoreItem kind, int points)
 
 bool ScoreResult::Start()
 {
+    SceneSound::PlayBgm(SceneSound::enSound_ResultBgm, SceneSound::RESULT_HOLD);
+    m_timer = -SceneSound::RESULT_HOLD;
+
     // 背景とロゴ
     m_backRender.Init("Assets/sprite/result_bg.dds", 1920.0f, 1080.0f);
     m_backRender.Update();
@@ -287,7 +292,7 @@ bool ScoreResult::Start()
     particles->SetType(enParticle_Dust);
 
     ScreenFade* fade = NewGO<ScreenFade>(20);
-    fade->Init(0.6f);
+    fade->Init(0.6f, SceneSound::RESULT_HOLD);
 
     m_rankStart = m_rowStart[highRow] + RANK_DELAY;
     m_endTime = m_rankStart + RANK_POP_TIME + END_DELAY;
@@ -308,6 +313,10 @@ void ScoreResult::Update()
         }
         else
         {
+            if (!m_isFinished)
+            {
+                SceneSound::PlayEffect(SceneSound::enSound_Decide);
+            }
             m_isFinished = true;
         }
     }

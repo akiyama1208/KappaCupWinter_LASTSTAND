@@ -1,11 +1,22 @@
 #include "stdafx.h"
+#include "HudLayout.h"
 #include "Enemy2.h"
 #include "Player.h"
 #include "EnemyBulletPool.h"
 #include "SoundId.h"
 #include "EffectId.h"
+#include "SceneSound.h"
 #include "Damage.h"
 #include "HealItem.h"
+#include <cmath>
+
+namespace
+{
+    constexpr float MAX_AIM_PITCH = 0.7f;          // 銃口を下へ向ける最大の角度（ラジアン。約40度）
+    constexpr float AIM_PITCH_FOLLOW = 8.0f;       // 傾きに追いつく速さ
+    constexpr float MUZZLE_PITCH_OFFSET = 0.0f;    // 銃口の向きの微調整（ラジアン。まだ上を向いて見えるなら、増やす）
+    constexpr float AIM_PIVOT_HEIGHT = 450.0f;     // 傾ける軸の高さ（モデル座標）
+}
 
 bool Enemy2::Start()
 {
@@ -30,19 +41,25 @@ bool Enemy2::Start()
     m_modelRender.Init("Assets/modelData/MilitaryDrone_TKM/MilitaryDrone.tkm",
         m_animationClips, enAnimationClip_Num, enModelUpAxisY);
     m_modelRender.SetScale(Vector3(m_modelScale, m_modelScale, m_modelScale));
-    m_modelRender.SetPosition(Vector3(m_position.x, m_position.y + m_modelOffsetY, m_position.z));
+    m_modelPosition = Vector3(m_position.x, m_position.y + m_modelOffsetY, m_position.z);
+    m_modelRender.SetPosition(m_modelPosition);
     m_modelRender.Update();
 
     m_characterController.Init(190.0f * m_modelScale, 620.0f * m_modelScale, m_position);
 
-    m_hpBarBackRender.Init("Assets/sprite/white.dds", 200.0f, 15.0f);
+    m_hpLabelRender.Init("Assets/sprite/hud_enemy.dds", 244.0f, HudLayout::HP_LABEL_HEIGHT);
+    m_hpLabelRender.SetPivot(Vector2(0.0f, 0.5f));
+    m_hpLabelRender.SetPosition(Vector3(HudLayout::ENEMY_LABEL_X, HudLayout::ENEMY_LABEL_Y, 0.0f));
+    m_hpLabelRender.Update();
+
+    m_hpBarBackRender.Init("Assets/sprite/white.dds", HudLayout::ENEMY_BAR_WIDTH, HudLayout::ENEMY_BAR_HEIGHT);
     m_hpBarBackRender.SetPivot(Vector2(0.0f, 0.5f));
-    m_hpBarBackRender.SetPosition(Vector3(-50.0f, 480.0f, 0.0f));
+    m_hpBarBackRender.SetPosition(Vector3(HudLayout::ENEMY_BAR_X, HudLayout::ENEMY_BAR_Y, 0.0f));
     m_hpBarBackRender.SetMulColor(Vector4(0.3f, 0.3f, 0.3f, 1.0f));
 
-    m_hpBarRender.Init("Assets/sprite/white.dds", 200.0f, 15.0f);
+    m_hpBarRender.Init("Assets/sprite/white.dds", HudLayout::ENEMY_BAR_WIDTH, HudLayout::ENEMY_BAR_HEIGHT);
     m_hpBarRender.SetPivot(Vector2(0.0f, 0.5f));
-    m_hpBarRender.SetPosition(Vector3(-50.0f, 480.0f, 0.0f));
+    m_hpBarRender.SetPosition(Vector3(HudLayout::ENEMY_BAR_X, HudLayout::ENEMY_BAR_Y, 0.0f));
     m_hpBarRender.SetMulColor(Vector4(0.0f, 1.0f, 0.0f, 1.0f));
 
     return true;
@@ -90,7 +107,10 @@ void Enemy2::Update()
         if (PassedTime(m_deathTimer, deltaTime, m_deathTime - EffectId::EXPLOSION_LEAD_TIME))
         {
             PlayEffect(EffectId::ENEMY_EXPLOSION, Vector3(m_position.x, m_position.y + EffectId::EXPLOSION_HEIGHT, m_position.z));
+            SceneSound::PlayEffect(SceneSound::enSound_EnemyExplosion);
         }
+        m_aimPitch = 0.0f;
+        ApplyModelTransform();
         PlayAnimation();
         m_modelRender.Update();
 
@@ -103,8 +123,20 @@ void Enemy2::Update()
         return;
     }
 
-    if (m_player == nullptr || m_player->IsGameOver())
+    if (m_player == nullptr)
     {
+        return;
+    }
+
+    // プレイヤーがゲームオーバーなら、攻撃や移動はやめる。いまのアニメーションは最後まで再生する
+    if (m_player->IsGameOver())
+    {
+        if (m_animationState == enAnimationState_Walk || m_animationState == enAnimationState_WalkBack)
+        {
+            m_animationState = enAnimationState_Idle;
+        }
+        PlayAnimation();
+        m_modelRender.Update();
         return;
     }
 
@@ -118,7 +150,6 @@ void Enemy2::Update()
         Vector3 normalizedDirection = direction;
         normalizedDirection.Normalize();
         m_rotation.SetRotationYFromDirectionXZ(normalizedDirection);
-        m_modelRender.SetRotation(m_rotation);
     }
 
     if (m_isHit)
@@ -195,7 +226,8 @@ void Enemy2::Update()
 
     m_position = m_characterController.Execute(m_moveSpeed, deltaTime);
 
-    m_modelRender.SetPosition(Vector3(m_position.x, m_position.y + m_modelOffsetY, m_position.z));
+    UpdateAimPitch(distance, deltaTime);
+    ApplyModelTransform();
     PlayAnimation();
     m_modelRender.Update();
 }
@@ -220,13 +252,65 @@ void Enemy2::PlayAnimation()
     m_previousAnimationState = m_animationState;
 }
 
-// 頭の銃口（モデル座標 0, 902, 173）をワールド座標にする
+// 撃つとき、銃口がプレイヤーの体の方を向くように、モデル全体を前へ傾ける角度を決める
+void Enemy2::UpdateAimPitch(float distance, float deltaTime)
+{
+    float targetPitch = 0.0f;
+
+    if (m_animationState == enAnimationState_Attack && distance > 0.001f)
+    {
+        const float muzzleHeight = m_position.y + m_modelOffsetY + 902.0f * m_modelScale;
+        const float targetHeight = m_player->position.y + EffectId::PLAYER_AIM_HEIGHT;
+
+        // 銃口から見たプレイヤーの角度（下を向くほど大きい）
+        targetPitch = atan2f(muzzleHeight - targetHeight, distance) + MUZZLE_PITCH_OFFSET;
+
+        if (targetPitch < 0.0f) targetPitch = 0.0f;
+        if (targetPitch > MAX_AIM_PITCH) targetPitch = MAX_AIM_PITCH;
+    }
+
+    // なめらかに傾ける
+    float follow = AIM_PITCH_FOLLOW * deltaTime;
+    if (follow > 1.0f) follow = 1.0f;
+    m_aimPitch += (targetPitch - m_aimPitch) * follow;
+}
+
+// 左右の向きに、上下の傾きを足して、モデルに渡す
+void Enemy2::ApplyModelTransform()
+{
+    // 体の中ほどを軸に傾ける（頭だけが大きく前に出ないように、位置を補正する）
+    Vector3 pivot(0.0f, AIM_PIVOT_HEIGHT * m_modelScale, 0.0f);
+
+    // 左右の向き a に、モデルの左右の軸まわりの傾き（sp, cp）を、先にかける
+    const float sp = sinf(m_aimPitch * 0.5f);
+    const float cp = cosf(m_aimPitch * 0.5f);
+    const Quaternion& a = m_rotation;
+
+    Quaternion q;
+    q.x = a.w * sp + a.x * cp;
+    q.y = a.y * cp + a.z * sp;
+    q.z = a.z * cp - a.y * sp;
+    q.w = a.w * cp - a.x * sp;
+    m_modelRotation = q;
+
+    Vector3 pivotYaw = pivot;
+    m_rotation.Apply(pivotYaw);
+    Vector3 pivotPitch = pivot;
+    m_modelRotation.Apply(pivotPitch);
+
+    m_modelPosition = Vector3(m_position.x, m_position.y + m_modelOffsetY, m_position.z) + pivotYaw - pivotPitch;
+
+    m_modelRender.SetRotation(m_modelRotation);
+    m_modelRender.SetPosition(m_modelPosition);
+}
+
+// 頭の銃口（モデル座標 0, 902, 173）をワールド座標にする（傾きも含める）
 Vector3 Enemy2::GetMuzzlePosition() const
 {
     Vector3 local(0.0f, 902.0f * m_modelScale, 173.0f * m_modelScale);
-    Quaternion rot = m_rotation;
+    Quaternion rot = m_modelRotation;
     rot.Apply(local);
-    return Vector3(m_position.x, m_position.y + m_modelOffsetY, m_position.z) + local;
+    return m_modelPosition + local;
 }
 
 void Enemy2::Shoot()
@@ -251,9 +335,7 @@ void Enemy2::Render(RenderContext& rc)
 {
     m_modelRender.Draw(rc);
 
-    m_hpFontRender.SetPosition(m_hpFontPosition);
-    m_hpFontRender.SetText(m_hpLabel);
-    m_hpFontRender.Draw(rc);
+    m_hpLabelRender.Draw(rc);
 
     m_hpBarBackRender.Draw(rc);
     m_hpBarRender.Draw(rc);

@@ -1,10 +1,12 @@
 #include "stdafx.h"
+#include "HudLayout.h"
 #include "Enemy3.h"
 #include "Player.h"
 #include "Damage.h"
 #include "HealItem.h"
 #include "SoundId.h"
 #include "EffectId.h"
+#include "SceneSound.h"
 
 namespace
 {
@@ -26,20 +28,7 @@ bool Enemy3::Start()
     m_maxHp = 200;
 
     // HP表示
-    m_hpLabel = L"ENEMY HP";
-    m_hpFontPosition = Vector3(-250.0f, 500.0f, 0.0f);
-
-    // HPバー背景
-    m_hpBarBackRender.Init("Assets/sprite/white.dds", 200.0f, 15.0f);
-    m_hpBarBackRender.SetPivot(Vector2(0.0f, 0.5f));
-    m_hpBarBackRender.SetPosition(Vector3(-50.0f, 480.0f, 0.0f));
-    m_hpBarBackRender.SetMulColor(Vector4(0.3f, 0.3f, 0.3f, 1.0f));
-
-    // HPバー本体
-    m_hpBarRender.Init("Assets/sprite/white.dds", 200.0f, 15.0f);
-    m_hpBarRender.SetPivot(Vector2(0.0f, 0.5f));
-    m_hpBarRender.SetPosition(Vector3(-50.0f, 480.0f, 0.0f));
-    m_hpBarRender.SetMulColor(Vector4(0.0f, 1.0f, 0.0f, 1.0f));
+    InitHpUi("Assets/sprite/hud_enemy.dds", 244.0f, Vector4(0.0f, 1.0f, 0.0f, 1.0f));
 
     // 初期位置
     m_position = m_hasSpawnPosition ? m_spawnPosition : Vector3(10000.0f, 0.0f, 50.0f);
@@ -121,6 +110,7 @@ void Enemy3::Update()
         if (PassedTime(m_deathTimer, deltaTime, DEATH_TIME - EffectId::EXPLOSION_LEAD_TIME))
         {
             PlayEffect(EffectId::ENEMY_EXPLOSION, Vector3(m_position.x, m_position.y + EffectId::EXPLOSION_HEIGHT, m_position.z), 1.5f);
+            SceneSound::PlayEffect(SceneSound::enSound_EnemyExplosion);
         }
         PlayAnimation();
         m_modelRender.Update();
@@ -139,8 +129,15 @@ void Enemy3::Update()
         return;
     }
 
+    // プレイヤーがゲームオーバーなら、攻撃や移動はやめる。いまのアニメーションは最後まで再生する
     if (m_player->IsGameOver())
     {
+        if (m_animationState == enAnimationState_Walk)
+        {
+            m_animationState = enAnimationState_Idle;
+            PlayAnimation();
+        }
+        m_modelRender.Update();
         return;
     }
 

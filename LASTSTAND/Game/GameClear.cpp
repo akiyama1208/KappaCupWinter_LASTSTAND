@@ -1,4 +1,5 @@
 #include "stdafx.h"
+#include "SceneSound.h"
 #include "GameClear.h"
 #include "ScreenMotion.h"
 #include <cmath>
@@ -49,10 +50,12 @@ GameClear::~GameClear()
 
 bool GameClear::Start()
 {
+    SceneSound::PlayBgm(SceneSound::enSound_ClearBgm, SceneSound::CLEAR_HOLD);
+
     m_spriteRender.Init("Assets/sprite/clear_bg.dds", 1920.0f, 1080.0f);
     m_bannerRender.Init("Assets/sprite/clear_banner.dds", 1080.0f, 364.0f);
     m_buttonRender.Init("Assets/sprite/button_result.dds", 1088.0f, 364.0f);
-    m_timer = 0.0f;
+    m_timer = -SceneSound::CLEAR_HOLD;
 
     m_buttonRender.SetPosition(Vector3(0.0f, BUTTON_Y, 0.0f));
     m_buttonRender.SetScale(Vector3(BUTTON_SCALE, BUTTON_SCALE, 1.0f));
@@ -62,7 +65,7 @@ bool GameClear::Start()
     particles->SetType(enParticle_Confetti);
 
     ScreenFade* fade = NewGO<ScreenFade>(20);
-    fade->Init(0.8f);
+    fade->Init(0.8f, SceneSound::CLEAR_HOLD);
 
     return true;
 }
@@ -98,8 +101,9 @@ void GameClear::Update()
     m_buttonRender.Update();
 
     // Aボタンでスコア画面へ（Game側で切り替える）
-    if (m_timer >= INPUT_READY_TIME && g_pad[0]->IsTrigger(enButtonA))
+    if (m_timer >= INPUT_READY_TIME && g_pad[0]->IsTrigger(enButtonA) && !m_isRetry)
     {
+        SceneSound::PlayEffect(SceneSound::enSound_Decide);
         m_isRetry = true;
     }
 }

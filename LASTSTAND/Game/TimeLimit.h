@@ -1,4 +1,5 @@
 #pragma once
+#include "DigitText.h"
 
 // 制限時間を管理して、画面に残り時間を表示する
 class TimeLimit : public IGameObject
@@ -33,7 +34,8 @@ public:
     }
 
 private:
-    FontRender m_fontRender;
+    SpriteRender m_labelRender;   // 「残り時間」の文字（画像）
+    DigitText    m_digits;        // 数字（画像）
     float m_remainTime = 0.0f;
     float m_limitTime = 0.0f;
     bool  m_isRunning = true;

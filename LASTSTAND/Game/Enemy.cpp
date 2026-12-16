@@ -1,8 +1,10 @@
 #include "stdafx.h"
+#include "HudLayout.h"
 #include "Enemy.h"
 #include "Player.h"
 #include "SoundId.h"
 #include "EffectId.h"
+#include "SceneSound.h"
 #include "Damage.h"
 #include "HealItem.h"
 
@@ -37,21 +39,30 @@ bool Enemy::Start()
     // 当たり判定を初期化
     m_characterController.Init(40.0f, 70.0f, m_position);
 
-    m_hpFontRender.SetPosition(m_hpFontPosition);
+    InitHpUi("Assets/sprite/hud_enemy.dds", 244.0f, Vector4(0.0f, 1.0f, 0.0f, 1.0f));
+
+    return true;
+}
+
+void Enemy::InitHpUi(const char* labelPath, float labelWidth, const Vector4& barColor)
+{
+    // HPの文字
+    m_hpLabelRender.Init(labelPath, labelWidth, HudLayout::HP_LABEL_HEIGHT);
+    m_hpLabelRender.SetPivot(Vector2(0.0f, 0.5f));
+    m_hpLabelRender.SetPosition(Vector3(HudLayout::ENEMY_LABEL_X, HudLayout::ENEMY_LABEL_Y, 0.0f));
+    m_hpLabelRender.Update();
 
     // HPバーの背景
-    m_hpBarBackRender.Init("Assets/sprite/white.dds", 200.0f, 15.0f);
+    m_hpBarBackRender.Init("Assets/sprite/white.dds", HudLayout::ENEMY_BAR_WIDTH, HudLayout::ENEMY_BAR_HEIGHT);
     m_hpBarBackRender.SetPivot(Vector2(0.0f, 0.5f));
-    m_hpBarBackRender.SetPosition(Vector3(-50.0f, 480.0f, 0.0f));
+    m_hpBarBackRender.SetPosition(Vector3(HudLayout::ENEMY_BAR_X, HudLayout::ENEMY_BAR_Y, 0.0f));
     m_hpBarBackRender.SetMulColor(Vector4(0.3f, 0.3f, 0.3f, 1.0f));
 
     // HPバー本体
-    m_hpBarRender.Init("Assets/sprite/white.dds", 200.0f, 15.0f);
+    m_hpBarRender.Init("Assets/sprite/white.dds", HudLayout::ENEMY_BAR_WIDTH, HudLayout::ENEMY_BAR_HEIGHT);
     m_hpBarRender.SetPivot(Vector2(0.0f, 0.5f));
-    m_hpBarRender.SetPosition(Vector3(-50.0f, 480.0f, 0.0f));
-    m_hpBarRender.SetMulColor(Vector4(0.0f, 1.0f, 0.0f, 1.0f));
-
-    return true;
+    m_hpBarRender.SetPosition(Vector3(HudLayout::ENEMY_BAR_X, HudLayout::ENEMY_BAR_Y, 0.0f));
+    m_hpBarRender.SetMulColor(barColor);
 }
 
 void Enemy::Update()
@@ -101,6 +112,7 @@ void Enemy::Update()
             m_rotation.Apply(offset);
             Vector3 explosionPosition = m_position + offset;
             PlayEffect(EffectId::ENEMY_EXPLOSION, explosionPosition);
+            SceneSound::PlayEffect(SceneSound::enSound_EnemyExplosion);
         }
         PlayAnimation();
         m_modelRender.Update();
@@ -119,9 +131,15 @@ void Enemy::Update()
         return;
     }
 
-    // プレイヤーがゲームオーバーなら敵を停止
+    // プレイヤーがゲームオーバーなら、攻撃や移動はやめる。いまのアニメーションは最後まで再生する
     if (m_player->IsGameOver())
     {
+        if (m_animationState == enAnimationState_Walk)
+        {
+            m_animationState = enAnimationState_Idle;
+            PlayAnimation();
+        }
+        m_modelRender.Update();
         return;
     }
 
@@ -266,10 +284,8 @@ void Enemy::Render(RenderContext& rc)
 {
     m_modelRender.Draw(rc);
 
-    // 敵の名前だけ表示
-    m_hpFontRender.SetPosition(m_hpFontPosition);
-    m_hpFontRender.SetText(m_hpLabel);
-    m_hpFontRender.Draw(rc);
+    // HPの文字
+    m_hpLabelRender.Draw(rc);
 
     // HPバーを描画
     m_hpBarBackRender.Draw(rc);

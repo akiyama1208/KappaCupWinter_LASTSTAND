@@ -1,4 +1,5 @@
 #include "stdafx.h"
+#include "HudLayout.h"
 #include "Player.h"
 #include "Bullet.h"
 #include "Enemy.h"
@@ -7,7 +8,10 @@
 #include "Aim.h"
 #include "SoundId.h"
 #include "EffectId.h"
+#include "SceneSound.h"
 #include "GameCamera.h"
+#include "PlayerArea.h"
+#include "AmmoHud.h"
 #include "physics/Physics.h"
 #include <stdio.h>
 #include <vector>
@@ -109,15 +113,15 @@ Player::Player()
 	m_reloadFontRender.SetPosition(Vector3(400.0f, -250.0f, 0.0f));
 	m_reloadFontRender.SetText(L"");
 	// HPバーの背景
-	m_hpBarBackRender.Init("Assets/sprite/white.dds", 400.0f, 30.0f);
+	m_hpBarBackRender.Init("Assets/sprite/white.dds", HudLayout::PLAYER_BAR_WIDTH, HudLayout::PLAYER_BAR_HEIGHT);
 	m_hpBarBackRender.SetPivot(Vector2(0.0f, 0.5f));
-	m_hpBarBackRender.SetPosition(Vector3(-900.0f, 480.0f, 0.0f));
+	m_hpBarBackRender.SetPosition(Vector3(HudLayout::PLAYER_BAR_X, HudLayout::PLAYER_BAR_Y, 0.0f));
 	// 背景を灰色にする
 	m_hpBarBackRender.SetMulColor(Vector4(0.3f, 0.3f, 0.3f, 1.0f));
 	// HPバー本体
-	m_hpBarRender.Init("Assets/sprite/white.dds", 400.0f, 30.0f);
+	m_hpBarRender.Init("Assets/sprite/white.dds", HudLayout::PLAYER_BAR_WIDTH, HudLayout::PLAYER_BAR_HEIGHT);
 	m_hpBarRender.SetPivot(Vector2(0.0f, 0.5f));
-	m_hpBarRender.SetPosition(Vector3(-900.0f, 480.0f, 0.0f));
+	m_hpBarRender.SetPosition(Vector3(HudLayout::PLAYER_BAR_X, HudLayout::PLAYER_BAR_Y, 0.0f));
 	// HPバーを緑色にする
 	m_hpBarRender.SetMulColor(Vector4(0.0f, 1.0f, 0.0f, 1.0f));
 }
@@ -265,26 +269,14 @@ void Player::Update()
 	Shoot();
 	//ステート管理
 	ManageState();
-	// 弾数表示を更新
-	wchar_t ammoText[64];
-	swprintf_s(
-		ammoText,
-		64,
-		L"AMMO: %d / %d",
-		m_ammo,
-		m_maxAmmo
-	);
-	m_ammoFontRender.SetText(ammoText);
-
-	// リロード表示を更新
-	if (m_isReloading)
+	// 弾数とリロードの表示は、AmmoHud（画像）に任せる
+	AmmoHud* ammoHud = FindGO<AmmoHud>("ammoHud");
+	if (ammoHud != nullptr)
 	{
-		m_reloadFontRender.SetText(L"RELOADING...");
+		ammoHud->Set(m_ammo, m_maxAmmo, m_isReloading);
 	}
-	else
-	{
-		m_reloadFontRender.SetText(L"");
-	}
+	m_ammoFontRender.SetText(L"");
+	m_reloadFontRender.SetText(L"");
 
 	// HPバーの長さを更新
 	float hpRate = (float)m_hp / m_maxHp;
@@ -546,7 +538,7 @@ void Player::Move()
 		if (g_pad[0]->IsTrigger(enButtonA))
 		{
 			//ジャンプさせる
-			if (m_heavyHitTimer <= 0.0f && !m_isCrouching)
+			if (m_heavyHitTimer <= 0.0f && m_hitAnimTimer <= 0.0f && !m_isCrouching)
 			{
 				moveSpeed.y = 350.0f;
 			}
@@ -558,6 +550,9 @@ void Player::Move()
 		//重力を発生させる
 		moveSpeed.y -= 4.5f;
 	}
+
+	// 動ける範囲の外へは進めない
+	PlayerArea::LimitSpeed(position, moveSpeed, 1.0f / 60.0f);
 
 	//キャラクターコントローラーを使って座標を移動させる
 	position = characterController.Execute(moveSpeed, 1.0f / 60.0f);
@@ -622,8 +617,8 @@ void Player::ManageState()
 
 void Player::Shoot()
 {
-	// 倒れている間は撃てない
-	if (m_heavyHitTimer > 0.0f)
+	// 倒れている間・被弾でよろけている間は撃てない
+	if (m_heavyHitTimer > 0.0f || m_hitAnimTimer > 0.0f)
 	{
 		return;
 	}
@@ -755,8 +750,8 @@ void Player::RecoverAmmo(int amount)
 
 void Player::Reload()
 {
-	// 倒れている間はリロードできない
-	if (m_heavyHitTimer > 0.0f)
+	// 倒れている間・被弾でよろけている間はリロードできない
+	if (m_heavyHitTimer > 0.0f || m_hitAnimTimer > 0.0f)
 	{
 		return;
 	}
@@ -850,6 +845,7 @@ void Player::Heal(int amount)
 	// 回復エフェクト（移動してもついてくる）
 	g_isHealEffectFollowing = PlayEffect(EffectId::HEAL, Vector3(position.x, position.y + HEAL_EFFECT_HEIGHT, position.z), 1.0f, HEAL_EFFECT_NAME) != nullptr;
 	g_healEffectTimer = HEAL_EFFECT_FOLLOW_TIME;
+	SceneSound::PlayEffect(SceneSound::enSound_Heal);
 }
 
 void Player::TakeDamage(int damage, float invincibleTime, bool isHeavy)

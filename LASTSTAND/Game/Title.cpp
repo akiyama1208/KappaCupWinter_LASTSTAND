@@ -1,4 +1,5 @@
 #include "stdafx.h"
+#include "SceneSound.h"
 #include "Title.h"
 #include "Game.h"
 #include "HowToPlay.h"
@@ -58,11 +59,6 @@ namespace
 
 Title::Title()
 {
-    // タイトルBGM
-    // g_soundEngine->ResistWaveFileBank(0, "Assets/sound/titlebgm.wav");
-    // titleBGM = NewGO<SoundSource>(0);
-    // titleBGM->Init(0);
-    // titleBGM->Play(true);
 }
 
 Title::~Title()
@@ -75,6 +71,12 @@ Title::~Title()
 
 bool Title::Start()
 {
+    // タイトルBGM（遊び方説明から戻ってきたときは、続けて流れるので、待たない）
+    const bool isBgmContinue = SceneSound::IsBgm(SceneSound::enSound_TitleBgm);
+    const float hold = isBgmContinue ? 0.0f : SceneSound::TITLE_HOLD;
+    SceneSound::PlayBgm(SceneSound::enSound_TitleBgm, hold);
+    m_timer = -hold;
+
     m_bgRender.Init("Assets/sprite/title_bg.dds", 1920.0f, 1080.0f);
     m_logoRender.Init("Assets/sprite/title_logo.dds", 1024.0f, 384.0f);
     m_buttonRenders[enMenu_Start].Init("Assets/sprite/menu_start.dds", 900.0f, 170.0f);
@@ -91,7 +93,7 @@ bool Title::Start()
     particles->SetType(enParticle_Dust);
 
     ScreenFade* fade = NewGO<ScreenFade>(20);
-    fade->Init(0.8f);
+    fade->Init(0.8f, hold);
 
     return true;
 }
@@ -161,15 +163,19 @@ void Title::Update()
     if (isUp)
     {
         m_selected = (m_selected + enMenu_Num - 1) % enMenu_Num;
+        SceneSound::PlayEffect(SceneSound::enSound_Select);
     }
     if (isDown)
     {
         m_selected = (m_selected + 1) % enMenu_Num;
+        SceneSound::PlayEffect(SceneSound::enSound_Select);
     }
 
     // Aボタンで決定
     if (g_pad[0]->IsTrigger(enButtonA))
     {
+        SceneSound::PlayEffect(SceneSound::enSound_Decide);
+
         if (m_selected == enMenu_Start)
         {
             NewGO<Game>(0, "game");
