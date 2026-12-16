@@ -18,6 +18,7 @@
 #include "sound/SoundEngine.h"
 #include "SoundId.h"
 #include "EffectId.h"
+#include "TimeLimit.h"
 
 namespace
 {
@@ -41,6 +42,37 @@ namespace
 
     // プレイヤーのX座標がこの値以上になったら、最後のエリアに入ったとみなす
     constexpr float BOSS_AREA_ENTER_X = 12500.0f;
+
+    // 敵の出現順。1体倒すと、次の敵が出る。増やしたいときはここに足す
+    enum EnWaveType
+    {
+        enWave_Enemy1,
+        enWave_Enemy2,
+        enWave_Enemy3,
+    };
+
+    struct Wave
+    {
+        EnWaveType type;
+        float      x;     // 出現するX座標
+    };
+
+    const Wave WAVES[] =
+    {
+        { enWave_Enemy1,  3000.0f },
+        { enWave_Enemy1,  4500.0f },
+        { enWave_Enemy2,  6000.0f },
+        { enWave_Enemy1,  7500.0f },
+        { enWave_Enemy2,  8500.0f },
+        { enWave_Enemy3, 10000.0f },
+    };
+    constexpr int WAVE_COUNT = sizeof(WAVES) / sizeof(WAVES[0]);
+
+    // 倒したときの点数（敵1, 敵2, 敵3）
+    constexpr int WAVE_SCORE[] = { 100, 200, 300 };
+
+    int  g_waveIndex = 0;        // 今の（次の）敵の番号
+    bool g_isWaveActive = false; // 敵が出ているか
 }
 
 Game::Game()
@@ -107,6 +139,9 @@ Game::~Game()
 
     // ゲームオーバー画面を削除
     DeleteGO(m_gameOver);
+
+    // 制限時間を削除
+    DeleteGO(FindGO<TimeLimit>("timeLimit"));
 
     // ゲームクリア画面を削除
     DeleteGO(m_gameClear);
@@ -189,8 +224,12 @@ bool Game::Start()
     // 敵弾プール生成
     NewGO<EnemyBulletPool>(0, "enemyBulletPool");
 
-    // 1体目の敵生成
-    m_enemy = NewGO<Enemy>(0, "enemy");
+    // 制限時間を生成
+    NewGO<TimeLimit>(0, "timeLimit");
+
+    // 敵は、Updateで順番に出す
+    g_waveIndex = 0;
+    g_isWaveActive = false;
 
     return true;
 }
@@ -246,6 +285,13 @@ void Game::Update()
         m_gameCamera->SetCameraActive(false);
         ShowCursor(TRUE);
 
+        // 時間を止める
+        TimeLimit* deathTimeLimit = FindGO<TimeLimit>("timeLimit");
+        if (deathTimeLimit != nullptr)
+        {
+            deathTimeLimit->Stop();
+        }
+
         // ゲームオーバー画面を生成
         m_gameOver = NewGO<GameOver>(0, "gameOver");
 
@@ -255,62 +301,88 @@ void Game::Update()
         return;
     }
 
-    // Enemy1が削除されたか確認
-    if (m_enemy != nullptr)
+    // 時間切れでゲームオーバー（そこまでのスコアを出す）
+    TimeLimit* timeLimit = FindGO<TimeLimit>("timeLimit");
+    if (timeLimit != nullptr)
     {
-        if (FindGO<Enemy>("enemy") == nullptr)
+        // ボスを倒したあとは時間を止める
+        if (m_isBossSpawned && m_boss == nullptr)
         {
-            m_score += 100;
-            m_enemy = nullptr;
+            timeLimit->Stop();
+        }
+        else if (timeLimit->IsTimeUp())
+        {
+            timeLimit->Stop();
+            m_gameCamera->SetCameraActive(false);
+            ShowCursor(TRUE);
+
+            // プレイヤーの操作を止める
+            m_player->SetGameClear();
+
+            m_gameOver = NewGO<GameOver>(0, "gameOver");
+            m_gameOver->SetScore(m_score);
+
+            return;
         }
     }
 
-    // Enemy1が倒されたらEnemy2を生成
-    if (m_enemy == nullptr && !m_isEnemy2Spawned)
+    // 出ている敵が倒されたか確認
+    if (g_isWaveActive)
     {
-        OutputDebugStringA("Enemy2 Spawn Start\n");
-
-        m_enemy2 = NewGO<Enemy2>(0, "enemy2");
-        m_isEnemy2Spawned = true;
-
-        OutputDebugStringA("Enemy2 Spawn End\n");
-    }
-
-    // Enemy2が削除されたか確認
-    if (m_isEnemy2Spawned && m_enemy2 != nullptr)
-    {
-        if (FindGO<Enemy2>("enemy2") == nullptr)
+        bool isAlive = false;
+        switch (WAVES[g_waveIndex].type)
         {
-            m_score += 200;
-            m_enemy2 = nullptr;
+        case enWave_Enemy1:
+            isAlive = (FindGO<Enemy>("enemy") != nullptr);
+            break;
+        case enWave_Enemy2:
+            isAlive = (FindGO<Enemy2>("enemy2") != nullptr);
+            break;
+        case enWave_Enemy3:
+            isAlive = (FindGO<Enemy3>("enemy3") != nullptr);
+            break;
+        }
+
+        if (!isAlive)
+        {
+            m_score += WAVE_SCORE[WAVES[g_waveIndex].type];
+            g_isWaveActive = false;
+            g_waveIndex++;
         }
     }
 
-    // Enemy2が倒されたらEnemy3を生成
-    if (m_enemy2 == nullptr &&
-        m_isEnemy2Spawned &&
-        !m_isEnemy3Spawned)
+    // 次の敵を出す
+    if (!g_isWaveActive && g_waveIndex < WAVE_COUNT)
     {
-        OutputDebugStringA("Enemy3 Spawn Start\n");
+        const Vector3 spawnPosition(WAVES[g_waveIndex].x, 0.0f, 50.0f);
 
-        m_enemy3 = NewGO<Enemy3>(0, "enemy3");
-        m_isEnemy3Spawned = true;
-
-        OutputDebugStringA("Enemy3 Spawn End\n");
-    }
-
-    // Enemy3が削除されたか確認
-    if (m_isEnemy3Spawned && m_enemy3 != nullptr)
-    {
-        if (FindGO<Enemy3>("enemy3") == nullptr)
+        switch (WAVES[g_waveIndex].type)
         {
-            m_score += 300;
-            m_enemy3 = nullptr;
+        case enWave_Enemy1:
+        {
+            Enemy* enemy = NewGO<Enemy>(0, "enemy");
+            enemy->SetSpawnPosition(spawnPosition);
+            break;
         }
+        case enWave_Enemy2:
+        {
+            Enemy2* enemy2 = NewGO<Enemy2>(0, "enemy2");
+            enemy2->SetSpawnPosition(spawnPosition);
+            break;
+        }
+        case enWave_Enemy3:
+        {
+            Enemy3* enemy3 = NewGO<Enemy3>(0, "enemy3");
+            enemy3->SetSpawnPosition(spawnPosition);
+            break;
+        }
+        }
+        g_isWaveActive = true;
     }
 
     // プレイヤーが最後のエリアに入ったらBossを出現させる
     if (!m_isBossSpawned &&
+        g_waveIndex >= WAVE_COUNT &&
         m_player->position.x >= BOSS_AREA_ENTER_X)
     {
         OutputDebugStringA("Boss Spawn Start\n");

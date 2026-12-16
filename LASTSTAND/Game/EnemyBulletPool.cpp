@@ -2,6 +2,12 @@
 #include "EnemyBulletPool.h"
 #include "EffectId.h"
 
+namespace
+{
+    // 敵は遠くから撃つので、プレイヤーの銃口の光より大きくする（1.0 でプレイヤーと同じ）
+    const float ENEMY_MUZZLE_FLASH_SCALE = 4.0f;
+}
+
 EnemyBulletPool::EnemyBulletPool()
 {
 }
@@ -49,7 +55,7 @@ void EnemyBulletPool::Shoot(
             m_bullets[i]->Activate(position, direction, damage, invincibleTime);
 
             // 銃口の光（プレイヤーの弾と同じ）
-            PlayEffect(EffectId::MUZZLE_FLASH, position);
+            PlayEffect(EffectId::MUZZLE_FLASH, position, ENEMY_MUZZLE_FLASH_SCALE);
 
             return;
         }

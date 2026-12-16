@@ -42,7 +42,7 @@ bool Enemy3::Start()
     m_hpBarRender.SetMulColor(Vector4(0.0f, 1.0f, 0.0f, 1.0f));
 
     // 初期位置
-    m_position = Vector3(10000.0f, 0.0f, 50.0f);
+    m_position = m_hasSpawnPosition ? m_spawnPosition : Vector3(10000.0f, 0.0f, 50.0f);
     m_moveSpeed = Vector3(0.0f, 0.0f, 0.0f);
 
     // 通常移動速度

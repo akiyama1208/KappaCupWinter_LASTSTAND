@@ -145,12 +145,6 @@ void EnemyBullet::Update()
         se->SetVolume(3.5f);
         se->Play(false);
 
-        // 命中の火花（プレイヤーの弾と同じ）
-        // 弾の通り道が足元に近くても、体の高さに出す
-        Vector3 hitEffectPosition = closestPosition;
-        hitEffectPosition.y = playerCenter.y;
-        PlayEffect(EffectId::HIT_SPARK, hitEffectPosition);
-
         // プレイヤーにダメージ
         m_player->TakeDamage(m_damage, m_invincibleTime);
 

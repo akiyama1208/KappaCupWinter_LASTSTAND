@@ -220,12 +220,14 @@ void Player::Update()
 		}
 	}
 
-	// マウスの右クリック判定
-	m_isAiming = (GetAsyncKeyState(VK_RBUTTON) & 0x8000) != 0;
+	// 構え：マウスの右クリック、またはコントローラーの左トリガー（LT）
+	m_isAiming =
+		(GetAsyncKeyState(VK_RBUTTON) & 0x8000) != 0 ||
+		g_pad[0]->IsPress(enButtonLB2);
 
-	// 左Ctrlキーを押している間しゃがむ（地上にいて、倒れていないときだけ）
+	// 左Ctrlキー、またはコントローラーの左スティック押し込み（L3）を押している間しゃがむ（地上にいて、倒れていないときだけ）
 	m_isCrouching =
-		(GetAsyncKeyState(VK_LCONTROL) & 0x8000) != 0 &&
+		((GetAsyncKeyState(VK_LCONTROL) & 0x8000) != 0 || g_pad[0]->IsPress(enButtonLB3)) &&
 		characterController.IsOnGround() &&
 		m_heavyHitTimer <= 0.0f;
 
@@ -632,8 +634,9 @@ void Player::Shoot()
 		return;
 	}
 
-	// Xボタンまたはマウス左クリックで射撃
+	// 右トリガー（RT）・Xボタンまたはマウス左クリックで射撃
 	bool isShooting =
+		g_pad[0]->IsPress(enButtonRB2) ||
 		g_pad[0]->IsPress(enButtonX) ||
 		(GetAsyncKeyState(VK_LBUTTON) & 0x8000);
 

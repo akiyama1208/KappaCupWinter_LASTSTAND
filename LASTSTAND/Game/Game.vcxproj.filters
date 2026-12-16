@@ -64,6 +64,9 @@
     <Filter Include="system\EffectId">
       <UniqueIdentifier>{9755a43c-6876-4994-8d2b-571d15651618}</UniqueIdentifier>
     </Filter>
+    <Filter Include="system\TimeLimit">
+      <UniqueIdentifier>{9c6ddbc4-98ef-433b-859e-b9377e618af9}</UniqueIdentifier>
+    </Filter>
   </ItemGroup>
   <ItemGroup>
     <ClCompile Include="stdafx.cpp" />
@@ -121,6 +124,9 @@
     </ClCompile>
     <ClCompile Include="HealItem.cpp">
       <Filter>system\HealItem</Filter>
+    </ClCompile>
+    <ClCompile Include="TimeLimit.cpp">
+      <Filter>system\TimeLimit</Filter>
     </ClCompile>
   </ItemGroup>
   <ItemGroup>
@@ -187,6 +193,9 @@
     </ClInclude>
     <ClInclude Include="EffectId.h">
       <Filter>system\EffectId</Filter>
+    </ClInclude>
+    <ClInclude Include="TimeLimit.h">
+      <Filter>system\TimeLimit</Filter>
     </ClInclude>
   </ItemGroup>
 </Project>

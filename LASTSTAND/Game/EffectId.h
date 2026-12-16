@@ -27,7 +27,7 @@ namespace EffectId
     const float EXPLOSION_HEIGHT = 20.0f;
     const float EXPLOSION_LEAD_TIME = 0.1f;
     // 敵1は、倒れた体の位置が足元の位置とずれる。プレイヤー側にずらす距離（マイナスなら逆）
-    const float ENEMY1_EXPLOSION_SHIFT = 80.0f;
+    const float ENEMY1_EXPLOSION_SHIFT = 100.0f;
 
     // ボスの死亡演出：ボスが消える何秒前に始めるか、何秒で止めるか
     // boss_death.efk は、最後に画面が白くなる。その白い部分がボスの消える瞬間に重なるようにする
@@ -40,8 +40,9 @@ namespace EffectId
     const float BOSS_FLASH_FADE_IN = 0.8f;
     const float BOSS_FLASH_TOTAL_TIME = 2.45f;
     const float BOSS_FLASH_MAX_ALPHA = 0.5f;    // 画面を白くする強さ（1.0 で真っ白）
-    // 倒れたボスの体は、足元の位置からずれる。プレイヤー側にずらす距離（マイナスなら逆）
-    const float BOSS_DEATH_SHIFT = -50.0f;
+    // ボスの体に固定した、エフェクトの位置（ボスから見て。ボスの向きで回る）
+    const float BOSS_DEATH_SHIFT = 200.0f;        // 前（ボスが向いている方）へ。マイナスなら後ろ
+    const float BOSS_DEATH_SHIFT_SIDE = 0.0f;     // ボスの左へ。マイナスなら右
 }
 
 inline float DefaultEffectScale(int id)

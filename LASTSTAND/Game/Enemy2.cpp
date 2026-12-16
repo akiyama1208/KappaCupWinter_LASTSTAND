@@ -9,7 +9,7 @@
 
 bool Enemy2::Start()
 {
-    m_position = Vector3(6000.0f, 0.0f, 50.0f);
+    m_position = m_hasSpawnPosition ? m_spawnPosition : Vector3(6000.0f, 0.0f, 50.0f);
 
     m_player = FindGO<Player>("player");
     m_enemyBulletPool = FindGO<EnemyBulletPool>("enemyBulletPool");

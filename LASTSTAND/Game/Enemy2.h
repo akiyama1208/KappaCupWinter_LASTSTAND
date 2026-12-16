@@ -15,6 +15,13 @@ public:
 
     bool IsDead() const { return m_isDead; }
 
+    // 出現位置を指定する（Startの前に呼ぶ。呼ばなければ元の位置）
+    void SetSpawnPosition(const Vector3& position)
+    {
+        m_spawnPosition = position;
+        m_hasSpawnPosition = true;
+    }
+
     Vector3 GetPosition() const { return m_position; }
 
     // 弾の当たり判定用（モデルの大きさに連動）
@@ -58,6 +65,8 @@ private:
     EnemyBulletPool* m_enemyBulletPool = nullptr;
 
     Vector3              m_position = Vector3::Zero;
+    Vector3              m_spawnPosition = Vector3::Zero;
+    bool                 m_hasSpawnPosition = false;
     Vector3              m_moveSpeed = Vector3::Zero;
     Quaternion           m_rotation = Quaternion::Identity;
     float                m_moveSpeedValue = 120.0f;

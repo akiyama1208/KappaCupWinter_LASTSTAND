@@ -4,6 +4,13 @@
 #include <Windows.h>
 #include "system/system.h"
 
+namespace
+{
+	const float STICK_DEAD_ZONE = 0.15f;		// この値より小さい傾きは無視する
+	const float STICK_SENSITIVITY = 2.5f;		// 右スティックの回転の速さ（1フレームあたりの角度）
+	const float STICK_SENSITIVITY_AIM = 1.5f;	// 構えている間の回転の速さ
+}
+
 GameCamera::GameCamera()
 {
 }
@@ -24,7 +31,7 @@ bool GameCamera::Start()
 	m_player = FindGO<Player>("player");
 
 	// カメラのニアクリップとファークリップを設定
-	g_camera3D->SetNear(30.0f);      
+	g_camera3D->SetNear(30.0f);
 	g_camera3D->SetFar(10000.0f);
 
 	// カーソルを確実に非表示にする
@@ -126,6 +133,38 @@ void GameCamera::Update()
 
 		qRot.SetRotationDeg(axisX, 1.3f * y);
 		qRot.Apply(m_toCameraPos);
+	}
+
+	// コントローラーの右スティックでカメラを回転させる
+	{
+		float stickX = g_pad[0]->GetRStickXF();
+		float stickY = g_pad[0]->GetRStickYF();
+
+		// 小さな傾きは無視する（スティックのぶれ対策）
+		if (fabsf(stickX) < STICK_DEAD_ZONE) { stickX = 0.0f; }
+		if (fabsf(stickY) < STICK_DEAD_ZONE) { stickY = 0.0f; }
+
+		if (stickX != 0.0f || stickY != 0.0f)
+		{
+			// 構えている間は、ゆっくり動かす
+			float sensitivity = m_player->IsAiming() ? STICK_SENSITIVITY_AIM : STICK_SENSITIVITY;
+
+			float x = stickX * sensitivity;
+			float y = stickY * sensitivity;
+
+			// Y軸周りの回転
+			Quaternion qRot;
+			qRot.SetRotationDeg(Vector3::AxisY, 1.0f * x);
+			qRot.Apply(m_toCameraPos);
+
+			// X軸周りの回転
+			Vector3 axisX;
+			axisX.Cross(Vector3::AxisY, m_toCameraPos);
+			axisX.Normalize();
+
+			qRot.SetRotationDeg(axisX, 1.3f * y);
+			qRot.Apply(m_toCameraPos);
+		}
 	}
 
 	// カメラの回転の上限をチェックする

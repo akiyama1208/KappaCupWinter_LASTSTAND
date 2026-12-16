@@ -35,6 +35,13 @@ public:
         return m_maxHp;
     }
 
+    // 出現位置を指定する（Startの前に呼ぶ。呼ばなければ元の位置）
+    void SetSpawnPosition(const Vector3& position)
+    {
+        m_spawnPosition = position;
+        m_hasSpawnPosition = true;
+    }
+
     nsK2EngineLow::RigidBody* GetRigidBody()
     {
         return m_characterController.GetRigidBody();
@@ -85,6 +92,10 @@ protected:
 
     Vector3 m_position;
     Vector3 m_moveSpeed;
+    Quaternion m_rotation = Quaternion::Identity;   // 向いている向き（死亡エフェクトの位置に使う）
+
+    Vector3 m_spawnPosition;
+    bool    m_hasSpawnPosition = false;
 
     Player* m_player = nullptr;
 

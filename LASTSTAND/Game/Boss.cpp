@@ -9,8 +9,8 @@
 bool Boss::Start()
 {
     // HP
-    m_hp = 500;
-    m_maxHp = 500;
+    m_hp = 800;
+    m_maxHp = 800;
     m_lastHp = m_hp;
 
     // HP表示
@@ -116,15 +116,10 @@ void Boss::Update()
         {
             if (PassedTime(m_deathTimer, deltaTime, m_deathDuration - EffectId::BOSS_DEATH_START_BEFORE_END))
             {
-                // 倒れた体の位置に合わせて、プレイヤー側にずらす
-                Vector3 deathEffectPosition = Vector3(m_position.x, m_position.y + EffectId::BOSS_DEATH_HEIGHT, m_position.z);
-                Vector3 toPlayerDir = m_player->position - m_position;
-                toPlayerDir.y = 0.0f;
-                if (toPlayerDir.Length() > 0.001f)
-                {
-                    toPlayerDir.Normalize();
-                    deathEffectPosition += toPlayerDir * EffectId::BOSS_DEATH_SHIFT;
-                }
+                // ボスの体に固定した位置に出す（ボスの向きで回すので、プレイヤーやカメラの位置に関係しない）
+                Vector3 offset(EffectId::BOSS_DEATH_SHIFT_SIDE, EffectId::BOSS_DEATH_HEIGHT, EffectId::BOSS_DEATH_SHIFT);
+                m_rotation.Apply(offset);
+                Vector3 deathEffectPosition = m_position + offset;
                 PlayEffectForTime(EffectId::BOSS_DEATH, deathEffectPosition, EffectId::BOSS_DEATH_PLAY_TIME);
             }
             // 画面全体を白くする（クリア画面に切り替わるまで）
