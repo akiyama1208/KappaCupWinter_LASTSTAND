@@ -19,6 +19,7 @@
 #include "SoundId.h"
 #include "EffectId.h"
 #include "TimeLimit.h"
+#include "ScoreResult.h"
 
 namespace
 {
@@ -70,6 +71,16 @@ namespace
 
     // 倒したときの点数（敵1, 敵2, 敵3）
     constexpr int WAVE_SCORE[] = { 100, 200, 300 };
+
+    // クリア時の時間ボーナス：残り1秒ごとの点数
+    constexpr int TIME_BONUS_PER_SECOND = 10;
+
+    // スコア画面に出す内訳
+    int g_killScore = 0;      // 敵を倒した点
+    int g_bossScore = 0;      // ボスを倒した点
+    int g_timeBonus = 0;      // 時間ボーナス
+    int g_remainSecond = 0;   // クリア時の残り時間（秒）
+    int g_clearSecond = 0;    // クリアにかかった時間（秒）
 
     int  g_waveIndex = 0;        // 今の（次の）敵の番号
     bool g_isWaveActive = false; // 敵が出ているか
@@ -142,6 +153,9 @@ Game::~Game()
 
     // 制限時間を削除
     DeleteGO(FindGO<TimeLimit>("timeLimit"));
+
+    // スコア画面を削除
+    DeleteGO(FindGO<ScoreResult>("scoreResult"));
 
     // ゲームクリア画面を削除
     DeleteGO(m_gameClear);
@@ -230,6 +244,11 @@ bool Game::Start()
     // 敵は、Updateで順番に出す
     g_waveIndex = 0;
     g_isWaveActive = false;
+    g_killScore = 0;
+    g_bossScore = 0;
+    g_timeBonus = 0;
+    g_remainSecond = 0;
+    g_clearSecond = 0;
 
     return true;
 }
@@ -256,14 +275,39 @@ void Game::Update()
         return;
     }
 
-    // GAME CLEAR画面でAボタンが押されたか確認
+    // GAME CLEAR画面でAボタンが押されたら、スコア画面を出す
     if (m_gameClear != nullptr && m_gameClear->IsRetry())
     {
-        // タイトル画面を生成
-        NewGO<Title>(0, "title");
+        ScoreResult* result = FindGO<ScoreResult>("scoreResult");
 
-        // Gameを削除
-        DeleteGO(this);
+        if (result == nullptr)
+        {
+            result = NewGO<ScoreResult>(10, "scoreResult");
+
+            // 項目は、出したい順に足す。点が増える要素が増えたら、ここに足す
+            result->AddItem(enScoreItem_Enemy, g_killScore);
+            result->AddItem(enScoreItem_Boss, g_bossScore);
+
+            result->AddItem(enScoreItem_TimeBonus, g_timeBonus);
+
+            // 項目に入っていない点があれば、その他として出す
+            const int others = m_score - g_killScore - g_bossScore - g_timeBonus;
+            if (others != 0)
+            {
+                result->AddItem(enScoreItem_Other, others);
+            }
+
+            result->SetTotal(m_score);
+            result->SetClearTime(g_clearSecond);
+        }
+        else if (result->IsFinished())
+        {
+            // タイトル画面を生成
+            NewGO<Title>(0, "title");
+
+            // Gameを削除
+            DeleteGO(this);
+        }
         return;
     }
 
@@ -319,6 +363,12 @@ void Game::Update()
             // プレイヤーの操作を止める
             m_player->SetGameClear();
 
+            // 敵も止める（残すと、ゲームオーバー画面の裏で攻撃音や足音が鳴り続ける）
+            DeleteGO(FindGO<Enemy>("enemy"));
+            DeleteGO(FindGO<Enemy2>("enemy2"));
+            DeleteGO(FindGO<Enemy3>("enemy3"));
+            DeleteGO(FindGO<Boss>("boss"));
+
             m_gameOver = NewGO<GameOver>(0, "gameOver");
             m_gameOver->SetScore(m_score);
 
@@ -346,6 +396,7 @@ void Game::Update()
         if (!isAlive)
         {
             m_score += WAVE_SCORE[WAVES[g_waveIndex].type];
+            g_killScore += WAVE_SCORE[WAVES[g_waveIndex].type];
             g_isWaveActive = false;
             g_waveIndex++;
         }
@@ -400,7 +451,19 @@ void Game::Update()
         if (FindGO<Boss>("boss") == nullptr)
         {
             m_score += 1000;
+            g_bossScore = 1000;
             m_boss = nullptr;
+
+            // 残り時間をスコアに加える（ここで時間も止める）
+            TimeLimit* clearTimeLimit = FindGO<TimeLimit>("timeLimit");
+            if (clearTimeLimit != nullptr)
+            {
+                clearTimeLimit->Stop();
+                g_remainSecond = static_cast<int>(clearTimeLimit->GetRemainTime());
+                g_clearSecond = static_cast<int>(clearTimeLimit->GetElapsedTime());
+                g_timeBonus = g_remainSecond * TIME_BONUS_PER_SECOND;
+                m_score += g_timeBonus;
+            }
         }
     }
 

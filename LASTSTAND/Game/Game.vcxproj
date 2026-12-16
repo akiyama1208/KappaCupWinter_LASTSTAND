@@ -246,6 +246,8 @@
     <ClCompile Include="HowToPlay.cpp" />
     <ClCompile Include="main.cpp" />
     <ClCompile Include="Player.cpp" />
+    <ClCompile Include="ScoreResult.cpp" />
+    <ClCompile Include="ScreenMotion.cpp" />
     <ClCompile Include="stdafx.cpp">
       <PrecompiledHeader Condition="'$(Configuration)|$(Platform)'=='Debug|x64'">Create</PrecompiledHeader>
       <PrecompiledHeader Condition="'$(Configuration)|$(Platform)'=='Release|x64'">Create</PrecompiledHeader>
@@ -274,6 +276,8 @@
     <ClInclude Include="HealItem.h" />
     <ClInclude Include="HowToPlay.h" />
     <ClInclude Include="Player.h" />
+    <ClInclude Include="ScoreResult.h" />
+    <ClInclude Include="ScreenMotion.h" />
     <ClInclude Include="SoundId.h" />
     <ClInclude Include="stdafx.h" />
     <ClInclude Include="system\system.h" />

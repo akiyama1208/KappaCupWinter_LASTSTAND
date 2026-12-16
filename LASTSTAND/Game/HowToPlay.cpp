@@ -1,20 +1,25 @@
 #include "stdafx.h"
 #include "HowToPlay.h"
-#include "Game.h"
+#include "Title.h"
+#include "ScreenMotion.h"
 
 bool HowToPlay::Start()
 {
-    m_spriteRender.Init("Assets/sprite/howtoplay.dds",1920.0f,1080.0f);
+    m_spriteRender.Init("Assets/sprite/howtoplay.dds", 1920.0f, 1080.0f);
+
+    // 暗い画面から見えてくる動き
+    ScreenFade* fade = NewGO<ScreenFade>(20);
+    fade->Init(0.5f);
 
     return true;
 }
 
 void HowToPlay::Update()
 {
-    // Aボタンでゲーム開始
+    // Aボタンでタイトルに戻る
     if (g_pad[0]->IsTrigger(enButtonA))
     {
-        NewGO<Game>(0, "game");
+        NewGO<Title>(0, "title");
         DeleteGO(this);
         return;
     }

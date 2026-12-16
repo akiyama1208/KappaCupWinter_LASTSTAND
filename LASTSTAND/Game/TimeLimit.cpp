@@ -17,6 +17,7 @@ namespace
 bool TimeLimit::Start()
 {
     m_remainTime = TIME_LIMIT;
+    m_limitTime = TIME_LIMIT;
     m_isRunning = true;
 
     m_fontRender.SetPosition(Vector3(TIME_POS_X, TIME_POS_Y, 0.0f));

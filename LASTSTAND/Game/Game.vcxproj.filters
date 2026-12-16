@@ -67,6 +67,12 @@
     <Filter Include="system\TimeLimit">
       <UniqueIdentifier>{9c6ddbc4-98ef-433b-859e-b9377e618af9}</UniqueIdentifier>
     </Filter>
+    <Filter Include="system\ScoreResult">
+      <UniqueIdentifier>{1f392d2c-96af-48b4-845a-633ad7445d41}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="system\ScreenMotion">
+      <UniqueIdentifier>{04257239-7ac5-4855-8c9c-4de127260289}</UniqueIdentifier>
+    </Filter>
   </ItemGroup>
   <ItemGroup>
     <ClCompile Include="stdafx.cpp" />
@@ -127,6 +133,12 @@
     </ClCompile>
     <ClCompile Include="TimeLimit.cpp">
       <Filter>system\TimeLimit</Filter>
+    </ClCompile>
+    <ClCompile Include="ScoreResult.cpp">
+      <Filter>system\ScoreResult</Filter>
+    </ClCompile>
+    <ClCompile Include="ScreenMotion.cpp">
+      <Filter>system\ScreenMotion</Filter>
     </ClCompile>
   </ItemGroup>
   <ItemGroup>
@@ -196,6 +208,12 @@
     </ClInclude>
     <ClInclude Include="TimeLimit.h">
       <Filter>system\TimeLimit</Filter>
+    </ClInclude>
+    <ClInclude Include="ScoreResult.h">
+      <Filter>system\ScoreResult</Filter>
+    </ClInclude>
+    <ClInclude Include="ScreenMotion.h">
+      <Filter>system\ScreenMotion</Filter>
     </ClInclude>
   </ItemGroup>
 </Project>

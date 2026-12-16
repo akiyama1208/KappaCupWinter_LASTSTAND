@@ -10,7 +10,7 @@ public:
     void Update();
     void Render(RenderContext& rc);
 
-    // タイトルに戻る要求を取得
+    // スコア画面へ進む要求を取得
     bool IsRetry() const
     {
         return m_isRetry;
@@ -23,16 +23,11 @@ public:
     }
 
 private:
-    // クリア画面背景
-    SpriteRender m_spriteRender;
+    SpriteRender m_spriteRender;   // 背景
+    SpriteRender m_bannerRender;   // GAME CLEAR の文字
+    SpriteRender m_buttonRender;   // Aボタンの案内
 
-    bool m_isRetry = false;
-
-    // 最終スコア
-    int m_score = 0;
-    FontRender m_scoreFontRender;
-
-    // 最終スコア背景
-    SpriteRender m_scoreBackRender;
+    bool  m_isRetry = false;
+    int   m_score = 0;
+    float m_timer = 0.0f;
 };
-

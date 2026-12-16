@@ -20,6 +20,12 @@ public:
         m_isRunning = false;
     }
 
+    // 始まってから経った時間（秒）
+    float GetElapsedTime() const
+    {
+        return m_limitTime - m_remainTime;
+    }
+
     // 残り時間（秒）
     float GetRemainTime() const
     {
@@ -29,5 +35,6 @@ public:
 private:
     FontRender m_fontRender;
     float m_remainTime = 0.0f;
+    float m_limitTime = 0.0f;
     bool  m_isRunning = true;
 };

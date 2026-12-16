@@ -1,3 +1,5 @@
+#pragma once
+
 class GameOver : public IGameObject
 {
 public:
@@ -21,7 +23,9 @@ public:
     }
 
 private:
-    SpriteRender m_spriteRender;
+    SpriteRender m_spriteRender;   // 背景
+    SpriteRender m_bannerRender;   // GAME OVER の文字
+    SpriteRender m_buttonRender;   // Aボタンの案内
     bool m_isRetry = false;
 
     //スコア
@@ -30,4 +34,6 @@ private:
 
     // スコア背景
     SpriteRender m_scoreBackRender;
+
+    float m_timer = 0.0f;
 };
