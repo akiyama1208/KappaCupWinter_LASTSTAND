@@ -137,6 +137,6 @@ private:
     float m_approachMargin = 200.0f;
 
     // ボスが動けるエリア
-    Vector3 m_areaMin = Vector3(14000.0f, 0.0f, -1400.0f);
-    Vector3 m_areaMax = Vector3(16000.0f, 0.0f, 1400.0f);
+    Vector3 m_areaMin = Vector3(14000.0f, 0.0f, -2000.0f);
+    Vector3 m_areaMax = Vector3(16000.0f, 0.0f, 2000.0f);
 };

@@ -1,5 +1,6 @@
 #pragma once
 #include "sound/SoundSource.h"
+#include "ObstacleAvoid.h"
 
 class Player;
 class EnemyBulletPool;
@@ -63,11 +64,12 @@ private:
     int                  m_animationState = enAnimationState_Idle;
     int                  m_previousAnimationState = -1;
 
-    Player*              m_player = nullptr;
-    EnemyBulletPool*     m_enemyBulletPool = nullptr;
+    Player* m_player = nullptr;
+    EnemyBulletPool* m_enemyBulletPool = nullptr;
 
     Vector3              m_position = Vector3::Zero;
     Vector3              m_spawnPosition = Vector3::Zero;
+    ObstacleAvoider      m_avoider;   // 障害物があったら横へよける
     bool                 m_hasSpawnPosition = false;
     Vector3              m_moveSpeed = Vector3::Zero;
     Quaternion           m_rotation = Quaternion::Identity;        // 向き（左右だけ）

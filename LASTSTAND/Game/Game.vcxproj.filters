@@ -88,6 +88,18 @@
     <Filter Include="system\SceneSound">
       <UniqueIdentifier>{93370eac-1f0a-4442-a05e-adca0fd039d8}</UniqueIdentifier>
     </Filter>
+    <Filter Include="system\DodgeData">
+      <UniqueIdentifier>{39971f03-824c-4fc1-b1f0-d9d2ed7abdac}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="system\CorpseBlock">
+      <UniqueIdentifier>{f9eacbc4-bbfa-4e29-ad97-77ac6126db05}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="system\ObstacleAvoid">
+      <UniqueIdentifier>{3fe3d81d-efa7-4967-9060-bc7af50f759e}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="JumpRangeMarker">
+      <UniqueIdentifier>{6298f4d4-5520-464a-a6a5-a7d033d3369b}</UniqueIdentifier>
+    </Filter>
   </ItemGroup>
   <ItemGroup>
     <ClCompile Include="stdafx.cpp" />
@@ -250,6 +262,18 @@
     </ClInclude>
     <ClInclude Include="SceneSound.h">
       <Filter>system\SceneSound</Filter>
+    </ClInclude>
+    <ClInclude Include="DodgeData.h">
+      <Filter>system\DodgeData</Filter>
+    </ClInclude>
+    <ClInclude Include="CorpseBlock.h">
+      <Filter>system\CorpseBlock</Filter>
+    </ClInclude>
+    <ClInclude Include="ObstacleAvoid.h">
+      <Filter>system\ObstacleAvoid</Filter>
+    </ClInclude>
+    <ClInclude Include="JumpRangeMarker.h">
+      <Filter>JumpRangeMarker</Filter>
     </ClInclude>
   </ItemGroup>
 </Project>

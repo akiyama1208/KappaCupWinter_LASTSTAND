@@ -2,6 +2,7 @@
 #include "SceneSound.h"
 #include "HudLayout.h"
 #include "Game.h"
+#include "ScreenMotion.h"
 #include "BackGround.h"
 #include "Player.h"
 #include "GameCamera.h"
@@ -91,6 +92,7 @@ namespace
     int g_timeBonus = 0;      // 時間ボーナス
     int g_remainSecond = 0;   // クリア時の残り時間（秒）
     int g_clearSecond = 0;    // クリアにかかった時間（秒）
+    bool g_isTimeFrozen = false;   // ボスを倒した瞬間に、時間を止めて記録したか
 
     int  g_waveIndex = 0;        // 今の（次の）敵の番号
     bool g_isWaveActive = false; // 敵が出ているか
@@ -211,7 +213,7 @@ bool Game::Start()
         Vector3(plateLeft + HudLayout::SCORE_VALUE_OFFSET_X, HudLayout::SCORE_PLATE_Y + HudLayout::FONT_CENTER_DROP, 0.0f)
     );
     m_scoreFontRender.SetColor(Vector4(1.0f, 0.88f, 0.3f, 1.0f));
-    m_scoreFontRender.SetText(L"000000");
+    m_scoreFontRender.SetText(L"00000");
 
     // プレイヤーのHPの文字（画像）
     delete g_playerLabel;
@@ -280,6 +282,11 @@ bool Game::Start()
     g_timeBonus = 0;
     g_remainSecond = 0;
     g_clearSecond = 0;
+    g_isTimeFrozen = false;
+
+    // 開始直後の数フレーム（読み込み中の白い画面）を隠す
+    ScreenFade* fade = NewGO<ScreenFade>(20);
+    fade->Init(0.5f, 0.3f);
 
     return true;
 }
@@ -381,7 +388,7 @@ void Game::Update()
     if (timeLimit != nullptr)
     {
         // ボスを倒したあとは時間を止める
-        if (m_isBossSpawned && m_boss == nullptr)
+        if ((m_isBossSpawned && m_boss == nullptr) || g_isTimeFrozen)
         {
             timeLimit->Stop();
         }
@@ -485,6 +492,20 @@ void Game::Update()
         OutputDebugStringA("Boss Spawn End\n");
     }
 
+    // ボスのHPが0になった瞬間に、時間を止めて記録する（死亡アニメーションが終わるのを待たない）
+    if (m_isBossSpawned && m_boss != nullptr && !g_isTimeFrozen && m_boss->IsDead())
+    {
+        TimeLimit* freezeTimeLimit = FindGO<TimeLimit>("timeLimit");
+        if (freezeTimeLimit != nullptr)
+        {
+            freezeTimeLimit->Stop();
+            g_remainSecond = static_cast<int>(freezeTimeLimit->GetRemainTime());
+            g_clearSecond = static_cast<int>(freezeTimeLimit->GetElapsedTime());
+            g_timeBonus = g_remainSecond * TIME_BONUS_PER_SECOND;
+            g_isTimeFrozen = true;
+        }
+    }
+
     // Bossが倒されたか確認
     if (m_isBossSpawned && m_boss != nullptr)
     {
@@ -494,14 +515,18 @@ void Game::Update()
             g_bossScore = BOSS_SCORE;
             m_boss = nullptr;
 
-            // 残り時間をスコアに加える（ここで時間も止める）
+            // 残り時間をスコアに加える
             TimeLimit* clearTimeLimit = FindGO<TimeLimit>("timeLimit");
             if (clearTimeLimit != nullptr)
             {
-                clearTimeLimit->Stop();
-                g_remainSecond = static_cast<int>(clearTimeLimit->GetRemainTime());
-                g_clearSecond = static_cast<int>(clearTimeLimit->GetElapsedTime());
-                g_timeBonus = g_remainSecond * TIME_BONUS_PER_SECOND;
+                if (!g_isTimeFrozen)
+                {
+                    clearTimeLimit->Stop();
+                    g_remainSecond = static_cast<int>(clearTimeLimit->GetRemainTime());
+                    g_clearSecond = static_cast<int>(clearTimeLimit->GetElapsedTime());
+                    g_timeBonus = g_remainSecond * TIME_BONUS_PER_SECOND;
+                    g_isTimeFrozen = true;
+                }
                 m_score += g_timeBonus;
             }
         }
@@ -535,7 +560,7 @@ void Game::Update()
     swprintf_s(
         scoreText,
         64,
-        L"%06d",
+        L"%05d",
         m_score
     );
 

@@ -1,7 +1,9 @@
 #include "stdafx.h"
 #include "HudLayout.h"
 #include "Enemy3.h"
+#include "JumpRangeMarker.h"
 #include "Player.h"
+#include "CorpseBlock.h"
 #include "Damage.h"
 #include "HealItem.h"
 #include "SoundId.h"
@@ -10,10 +12,17 @@
 
 namespace
 {
+    constexpr float PLAYER_RADIUS = 40.0f;   // プレイヤーのカプセルの半径
+    constexpr float ENEMY_RADIUS = 125.0f;   // 敵のカプセルの半径
+    constexpr float KEEP_AWAY_DISTANCE = 1400.0f;   // プレイヤーが障害物のそばにいるとき、離れる距離（弾の届く1200より少し遠く）
+    constexpr float LAND_STOP_GAP = 230.0f;      // プレイヤーの手前で止まる距離（敵の半径+プレイヤーの半径+余裕）
+    constexpr float LAND_SEARCH_STEP = 100.0f;   // 着地点を手前にずらす幅
+    constexpr float DETOUR_GIVE_UP_TIME = 0.8f;   // 回り込みをあきらめて攻撃するまでの時間（秒）
     // enemy3_attack.tka のタイミング（秒）
     constexpr float JUMP_TAKEOFF_TIME = 0.93f;   // 床を蹴る
     constexpr float JUMP_LAND_TIME = 2.37f;      // 着地
     constexpr float JUMP_END_TIME = 4.6f;        // アニメーション終了
+    constexpr float CLIMB_LIMIT_HEIGHT = 60.0f;  // 地面からこれ以上高い場所には乗れない
     constexpr float JUMP_HEIGHT = 200.0f;        // ジャンプの高さ（アニメーションに合わせた値）
 
     constexpr float DEATH_TIME = 8.4f;           // 死亡アニメーションの長さ
@@ -44,20 +53,22 @@ bool Enemy3::Start()
     m_player = FindGO<Player>("player");
 
     // アニメーションクリップ
-    m_animationClips[enAnimationClip_Idle].Load("Assets/animData/enemy3_idle.tka");
-    m_animationClips[enAnimationClip_Idle].SetLoopFlag(true);
-    m_animationClips[enAnimationClip_Walk].Load("Assets/animData/enemy3_walk.tka");
-    m_animationClips[enAnimationClip_Walk].SetLoopFlag(true);
-    m_animationClips[enAnimationClip_Attack].Load("Assets/animData/enemy3_attack.tka");
-    m_animationClips[enAnimationClip_Attack].SetLoopFlag(false);
-    m_animationClips[enAnimationClip_Death].Load("Assets/animData/enemy3_death.tka");
-    m_animationClips[enAnimationClip_Death].SetLoopFlag(false);
-    m_animationClips[enAnimationClip_Hit].Load("Assets/animData/enemy3_hit.tka");
-    m_animationClips[enAnimationClip_Hit].SetLoopFlag(false);
+    m_enemy3Clips[enAnimationClip_Idle].Load("Assets/animData/enemy3_idle.tka");
+    m_enemy3Clips[enAnimationClip_Idle].SetLoopFlag(true);
+    m_enemy3Clips[enAnimationClip_Walk].Load("Assets/animData/enemy3_walk.tka");
+    m_enemy3Clips[enAnimationClip_Walk].SetLoopFlag(true);
+    m_enemy3Clips[enAnimationClip_Attack].Load("Assets/animData/enemy3_attack.tka");
+    m_enemy3Clips[enAnimationClip_Attack].SetLoopFlag(false);
+    m_enemy3Clips[enAnimationClip_Death].Load("Assets/animData/enemy3_death_inplace.tka");
+    m_enemy3Clips[enAnimationClip_Death].SetLoopFlag(false);
+    m_enemy3Clips[enAnimationClip_Hit].Load("Assets/animData/enemy3_hit.tka");
+    m_enemy3Clips[enAnimationClip_Hit].SetLoopFlag(false);
+    m_enemy3Clips[WALK_BACK_CLIP].Load("Assets/animData/enemy3_walk_back.tka");
+    m_enemy3Clips[WALK_BACK_CLIP].SetLoopFlag(true);
 
     // モデル
     m_modelRender.Init("Assets/modelData/piston_mech_bruiser_LOD/piston_mech_bruiser_20k.tkm",
-        m_animationClips, enAnimationClip_Num, enModelUpAxisY);
+        m_enemy3Clips, WALK_BACK_CLIP + 1, enModelUpAxisY);
     m_modelRender.SetPosition(Vector3(m_position.x, m_position.y + 100.0f, m_position.z));
     m_modelRender.Update();
 
@@ -95,6 +106,9 @@ void Enemy3::Update()
     // 倒されたら死亡アニメーションを再生して、終わったら消す
     if (m_isDead)
     {
+        // 倒れている間も、プレイヤーが体の中を通り抜けないようにする
+        PushPlayerOutOfCorpse(m_player, m_position, ENEMY_RADIUS + PLAYER_RADIUS);
+
         m_deathTimer += deltaTime;
 
         // 膝をついたときと、倒れ込んだときの音
@@ -159,6 +173,8 @@ void Enemy3::Update()
         m_modelRender.SetRotation(rotation);
     }
 
+    m_isWalkBack = false;
+
     if (m_jumpPhase != enJumpPhase_None)
     {
         // ジャンプ攻撃中は被弾でひるまない
@@ -166,6 +182,7 @@ void Enemy3::Update()
         m_hitTimer = 0.0f;
 
         UpdateJump();
+        ShowLandingRange();
     }
     else
     {
@@ -188,18 +205,41 @@ void Enemy3::Update()
             m_moveSpeed = Vector3(0.0f, 0.0f, 0.0f);
             m_animationState = enAnimationState_Hit;
         }
+        else if (ObstacleAvoider::IsNearObstacle(m_player->position, ENEMY_RADIUS + 60.0f) &&
+            !ObstacleAvoider::IsNearObstacle(m_position, ENEMY_RADIUS + 60.0f))
+        {
+            // プレイヤーが車やドラム缶のそばにいるときは、回り込まずに、弾が届かない距離まで後ろへ下がる
+            if (distance < KEEP_AWAY_DISTANCE && distance > 0.001f)
+            {
+                Vector3 away = direction * (-1.0f);
+                away.Normalize();
+                m_moveSpeed = m_avoider.Steer(m_position, away, ENEMY_RADIUS, 400.0f) * m_moveSpeedValue;
+                m_animationState = enAnimationState_Walk;
+                m_isWalkBack = true;   // プレイヤーの方を向いたまま、後ろへ歩く
+            }
+            else
+            {
+                m_moveSpeed = Vector3(0.0f, 0.0f, 0.0f);
+                m_animationState = enAnimationState_Idle;
+            }
+        }
         else if (m_jumpCooldown <= 0.0f &&
             distance >= m_jumpMinRange &&
-            distance <= m_jumpStartRange)
+            distance <= m_jumpStartRange &&
+            // 障害物をよけている間は攻撃しない。ただし、2秒以上よけても抜けられないときは攻撃する
+            ((!m_avoider.IsBlocked() &&
+                ObstacleAvoider::HasClearPath(m_position, m_player->position, ENEMY_RADIUS)) ||
+                m_avoider.DetourTime() > DETOUR_GIVE_UP_TIME))
         {
             StartJump();
             UpdateJump();
         }
-        else if (distance > m_stopDistance)
+        else if (distance > m_stopDistance ||
+            !ObstacleAvoider::HasClearPath(m_position, m_player->position, ENEMY_RADIUS))
         {
-            // 通常追跡
+            // 通常追跡（間に障害物があるときは、近くても回り込む）
             direction.Normalize();
-            m_moveSpeed = direction * m_moveSpeedValue;
+            m_moveSpeed = m_avoider.Steer(m_position, direction, ENEMY_RADIUS, distance - 150.0f) * m_moveSpeedValue;
             m_animationState = enAnimationState_Walk;
         }
         else
@@ -209,7 +249,31 @@ void Enemy3::Update()
         }
     }
 
+    const Vector3 prevPosition = m_position;
+
+    // ジャンプで飛んでいる間は、障害物にぶつからずに飛び越える（位置を直接動かす）
+    if (m_jumpPhase == enJumpPhase_Air)
+    {
+        Vector3 flyPosition = m_position;
+        flyPosition.x += m_moveSpeed.x * deltaTime;
+        flyPosition.z += m_moveSpeed.z * deltaTime;
+        m_characterController.SetPosition(flyPosition);
+        m_moveSpeed = Vector3(0.0f, 0.0f, 0.0f);
+    }
+
     m_position = m_characterController.Execute(m_moveSpeed, deltaTime);
+
+    // 障害物の上に乗ってしまったら、乗る前の位置に戻す（ジャンプで乗り上げ防止）
+    const float groundY = m_hasSpawnPosition ? m_spawnPosition.y : 0.0f;
+    if (m_position.y > groundY + CLIMB_LIMIT_HEIGHT)
+    {
+        m_position = prevPosition;
+        m_characterController.SetPosition(prevPosition);
+    }
+
+    // 歩いているのに進めないときは、横へよける
+    m_avoider.Update(prevPosition, m_position, m_moveSpeed,
+        m_jumpPhase == enJumpPhase_None && m_animationState == enAnimationState_Walk, deltaTime);
 
     Vector3 modelPosition = m_position;
     modelPosition.y += 100.0f;
@@ -222,7 +286,24 @@ void Enemy3::Update()
         2.033f, 0.60f, 1.62f,
         SoundId::ENEMY3_STEP_FIRST, SoundVolume::ENEMY3_STEP, 2500.0f);
 
-    PlayAnimation();
+    // 後ろへ下がっているときは、後ろ歩きのアニメーションにする
+    if (m_isWalkBack)
+    {
+        if (!m_isWalkBackPlaying)
+        {
+            m_modelRender.PlayAnimation(WALK_BACK_CLIP);
+            m_isWalkBackPlaying = true;
+        }
+    }
+    else
+    {
+        if (m_isWalkBackPlaying)
+        {
+            m_isWalkBackPlaying = false;
+            m_previousAnimationState = enAnimationState_Death;   // 次の再生を必ず行う
+        }
+        PlayAnimation();
+    }
     m_modelRender.Update();
 }
 
@@ -239,6 +320,55 @@ void Enemy3::StartJump()
     // 攻撃アニメーションを最初から再生する
     m_animationState = enAnimationState_Attack;
     m_previousAnimationState = enAnimationState_Death;
+}
+
+// 着地する場所を、地面に赤い輪で見せる
+void Enemy3::ShowLandingRange()
+{
+    Vector3 landing = m_position;
+
+    if (m_jumpPhase == enJumpPhase_Windup)
+    {
+        // 飛ぶ前：いまのプレイヤーの位置を目指す（飛び立つ瞬間に決まる）
+        Vector3 toPlayer = m_player->position - m_position;
+        toPlayer.y = 0.0f;
+        const float distance = toPlayer.Length();
+        if (distance < 0.001f)
+        {
+            return;
+        }
+        toPlayer.Normalize();
+
+        float jumpDistance = distance;
+        if (jumpDistance > m_jumpMaxDistance)
+        {
+            jumpDistance = m_jumpMaxDistance;
+        }
+        jumpDistance -= LAND_STOP_GAP;
+        if (jumpDistance < 0.0f)
+        {
+            jumpDistance = 0.0f;
+        }
+        landing = m_position + toPlayer * jumpDistance;
+    }
+    else if (m_jumpPhase == enJumpPhase_Air)
+    {
+        // 飛んでいる間：着地までに進む分
+        landing = m_position + m_jumpDirection * (m_jumpSpeed * (JUMP_LAND_TIME - m_jumpTimer));
+    }
+    else
+    {
+        return;
+    }
+
+    // 着地に近づくほど濃くする
+    float strength = 0.35f + 0.65f * (m_jumpTimer / JUMP_LAND_TIME);
+    if (strength > 1.0f)
+    {
+        strength = 1.0f;
+    }
+    landing.y = m_hasSpawnPosition ? m_spawnPosition.y : 0.0f;
+    JumpRangeMarker::Show(landing, m_landRadius, strength);
 }
 
 // ジャンプ攻撃の更新
@@ -271,6 +401,24 @@ void Enemy3::UpdateJump()
             if (jumpDistance > m_jumpMaxDistance)
             {
                 jumpDistance = m_jumpMaxDistance;
+            }
+
+            // プレイヤーに重ならないように、手前に着地する（ダメージの範囲には届く）
+            jumpDistance -= LAND_STOP_GAP;
+            if (jumpDistance < 0.0f)
+            {
+                jumpDistance = 0.0f;
+            }
+
+            // 障害物は飛び越える。ただし、着地する場所が障害物の中にならないように、手前にずらす
+            while (jumpDistance > 0.0f &&
+                !ObstacleAvoider::IsSpotClear(m_position + direction * jumpDistance, ENEMY_RADIUS))
+            {
+                jumpDistance -= LAND_SEARCH_STEP;
+            }
+            if (jumpDistance < 0.0f)
+            {
+                jumpDistance = 0.0f;
             }
 
             m_jumpDirection = direction;

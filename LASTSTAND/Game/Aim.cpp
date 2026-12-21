@@ -12,7 +12,8 @@ Aim::~Aim()
 bool Aim::Start()
 {
     // 照準画像を読み込む
-    m_aimSprite.Init("Assets/sprite/aim.dds",64.0f,64.0f);
+    // 太くて縁取りのある照準（背景が明るくても暗くても見える）。大きさは、見やすさに合わせて変える
+    m_aimSprite.Init("Assets/sprite/aim.dds", 90.0f, 90.0f);
 
     // 画面中央に配置
     m_aimSprite.SetPosition(Vector3(0.0f, 0.0f, 0.0f));

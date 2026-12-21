@@ -14,8 +14,8 @@ public:
     bool IsInAir() const
     {
         return m_jumpPhase == enJumpPhase_Windup ||
-               m_jumpPhase == enJumpPhase_Air ||
-               (m_jumpPhase == enJumpPhase_Recover && m_jumpTimer < LAND_TIME + LAND_INVINCIBLE_TIME);
+            m_jumpPhase == enJumpPhase_Air ||
+            (m_jumpPhase == enJumpPhase_Recover && m_jumpTimer < LAND_TIME + LAND_INVINCIBLE_TIME);
     }
 
 private:
@@ -33,7 +33,14 @@ private:
 
     void StartJump();
     void UpdateJump();
+    void ShowLandingRange();
     float GetJumpHeight() const;
+
+    // 後ろ歩きのクリップを足すため、この敵専用のクリップ一覧を持つ（0〜4は共通、5が後ろ歩き）
+    static constexpr int WALK_BACK_CLIP = enAnimationClip_Num;
+    AnimationClip m_enemy3Clips[enAnimationClip_Num + 1];
+    bool m_isWalkBack = false;            // 後ろへ下がっているか
+    bool m_isWalkBackPlaying = false;     // 後ろ歩きを再生中か
 
     EnJumpPhase m_jumpPhase = enJumpPhase_None;
     float m_jumpTimer = 0.0f;

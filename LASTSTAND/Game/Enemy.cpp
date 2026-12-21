@@ -2,11 +2,18 @@
 #include "HudLayout.h"
 #include "Enemy.h"
 #include "Player.h"
+#include "CorpseBlock.h"
 #include "SoundId.h"
 #include "EffectId.h"
 #include "SceneSound.h"
 #include "Damage.h"
 #include "HealItem.h"
+
+namespace
+{
+    constexpr float ENEMY_RADIUS = 40.0f;    // 敵のカプセルの半径
+    constexpr float PLAYER_RADIUS = 40.0f;   // プレイヤーのカプセルの半径
+}
 
 bool Enemy::Start()
 {
@@ -26,7 +33,7 @@ bool Enemy::Start()
     m_animationClips[enAnimationClip_Walk].SetLoopFlag(true);
     m_animationClips[enAnimationClip_Attack].Load("Assets/animData/enemy1_attack.tka");
     m_animationClips[enAnimationClip_Attack].SetLoopFlag(false);
-    m_animationClips[enAnimationClip_Death].Load("Assets/animData/enemy1_death.tka");
+    m_animationClips[enAnimationClip_Death].Load("Assets/animData/enemy1_death_inplace.tka");
     m_animationClips[enAnimationClip_Death].SetLoopFlag(false);
     m_animationClips[enAnimationClip_Hit].Load("Assets/animData/enemy1_hit.tka");
     m_animationClips[enAnimationClip_Hit].SetLoopFlag(false);
@@ -93,6 +100,9 @@ void Enemy::Update()
     // 死亡中は、死亡アニメーションだけ再生して、終わったら消す
     if (m_isDead)
     {
+        // 倒れている間も、プレイヤーが体の中を通り抜けないようにする
+        PushPlayerOutOfCorpse(m_player, m_position, ENEMY_RADIUS + PLAYER_RADIUS);
+
         m_deathTimer += 1.0f / 60.0f;
 
         // 倒れて地面に着く瞬間の音
@@ -217,7 +227,7 @@ void Enemy::Update()
         m_attackTimer = 0.0f;
         m_hasHit = false;
         direction.Normalize();
-        m_moveSpeed = direction * m_moveSpeedValue;
+        m_moveSpeed = m_avoider.Steer(m_position, direction, ENEMY_RADIUS, distance - 100.0f) * m_moveSpeedValue;
         m_animationState = enAnimationState_Walk;
     }
     else
@@ -229,7 +239,9 @@ void Enemy::Update()
         m_animationState = enAnimationState_Idle;
     }
 
+    const Vector3 prevPosition = m_position;
     m_position = m_characterController.Execute(m_moveSpeed, 1.0f / 60.0f);
+    m_avoider.Update(prevPosition, m_position, m_moveSpeed, m_animationState == enAnimationState_Walk, 1.0f / 60.0f);
 
     Vector3 modelPosition = m_position;
     modelPosition.y += 75.0f;

@@ -25,8 +25,12 @@ public:
     }
 
 private:
+    // しゃがんで、低い障害物の陰にいるか（陰にいるときは、弾が当たらない）
+    bool IsPlayerCovered() const;
+
     ModelRender m_modelRender;       // 弾のモデル
     Vector3 m_position;              // 弾の位置
+    Vector3 m_startPosition;         // 弾を撃った位置
     Vector3 m_direction;             // 弾の進行方向
 
     float m_speed = 2000.0f;         // 弾の速度

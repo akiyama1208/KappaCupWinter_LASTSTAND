@@ -1,4 +1,5 @@
 #pragma once
+#include "ObstacleAvoid.h"
 
 class Player;
 
@@ -92,6 +93,7 @@ protected:
     Quaternion m_rotation = Quaternion::Identity;   // 向いている向き（死亡エフェクトの位置に使う）
 
     Vector3 m_spawnPosition;
+    ObstacleAvoider m_avoider;   // 障害物があったら横へよける
     bool    m_hasSpawnPosition = false;
 
     Player* m_player = nullptr;

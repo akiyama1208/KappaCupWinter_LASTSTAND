@@ -2,6 +2,7 @@
 #include "HudLayout.h"
 #include "Enemy2.h"
 #include "Player.h"
+#include "CorpseBlock.h"
 #include "EnemyBulletPool.h"
 #include "SoundId.h"
 #include "EffectId.h"
@@ -12,6 +13,7 @@
 
 namespace
 {
+    constexpr float PLAYER_RADIUS = 40.0f;   // プレイヤーのカプセルの半径
     constexpr float MAX_AIM_PITCH = 0.7f;          // 銃口を下へ向ける最大の角度（ラジアン。約40度）
     constexpr float AIM_PITCH_FOLLOW = 8.0f;       // 傾きに追いつく速さ
     constexpr float MUZZLE_PITCH_OFFSET = 0.0f;    // 銃口の向きの微調整（ラジアン。まだ上を向いて見えるなら、増やす）
@@ -33,7 +35,7 @@ bool Enemy2::Start()
     m_animationClips[enAnimationClip_WalkBack].SetLoopFlag(true);
     m_animationClips[enAnimationClip_Attack].Load("Assets/animData/drone_attack.tka");
     m_animationClips[enAnimationClip_Attack].SetLoopFlag(false);
-    m_animationClips[enAnimationClip_Death].Load("Assets/animData/drone_death.tka");
+    m_animationClips[enAnimationClip_Death].Load("Assets/animData/drone_death_inplace.tka");
     m_animationClips[enAnimationClip_Death].SetLoopFlag(false);
     m_animationClips[enAnimationClip_Hit].Load("Assets/animData/drone_hit.tka");
     m_animationClips[enAnimationClip_Hit].SetLoopFlag(false);
@@ -91,6 +93,9 @@ void Enemy2::Update()
     // 倒されたら死亡アニメーションを最後まで再生してから消す
     if (m_isDead)
     {
+        // 倒れている間も、プレイヤーが体の中を通り抜けないようにする
+        PushPlayerOutOfCorpse(m_player, m_position, 190.0f * m_modelScale + PLAYER_RADIUS);
+
         m_deathTimer += deltaTime;
         m_animationState = enAnimationState_Death;
 
@@ -174,7 +179,7 @@ void Enemy2::Update()
         Vector3 away = m_position - m_player->position;
         away.y = 0.0f;
         away.Normalize();
-        m_moveSpeed = away * m_retreatSpeed;
+        m_moveSpeed = m_avoider.Steer(m_position, away, 190.0f * m_modelScale, 300.0f) * m_retreatSpeed;   // 後ろに障害物があれば、横へよけながら下がる
         m_animationState = enAnimationState_WalkBack;
     }
     else if (distance <= m_attackRange)
@@ -187,7 +192,7 @@ void Enemy2::Update()
     {
         // 遠いので射程まで近づく
         direction.Normalize();
-        m_moveSpeed = direction * m_moveSpeedValue;
+        m_moveSpeed = m_avoider.Steer(m_position, direction, 190.0f * m_modelScale, distance - 150.0f) * m_moveSpeedValue;
         m_animationState = enAnimationState_Walk;
     }
     else
@@ -224,7 +229,10 @@ void Enemy2::Update()
         m_hasShot = false;
     }
 
+    const Vector3 prevPosition = m_position;
     m_position = m_characterController.Execute(m_moveSpeed, deltaTime);
+    m_avoider.Update(prevPosition, m_position, m_moveSpeed,
+        m_animationState == enAnimationState_Walk || m_animationState == enAnimationState_WalkBack, deltaTime);
 
     UpdateAimPitch(distance, deltaTime);
     ApplyModelTransform();

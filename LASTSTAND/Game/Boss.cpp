@@ -2,6 +2,7 @@
 #include "HudLayout.h"
 #include "Boss.h"
 #include "Player.h"
+#include "CorpseBlock.h"
 #include "Damage.h"
 #include "EnemyBulletPool.h"
 #include "SoundId.h"
@@ -10,8 +11,12 @@
 
 namespace
 {
+    constexpr float PLAYER_RADIUS = 40.0f;   // プレイヤーのカプセルの半径
     // ボスの爆発音を、爆発エフェクトから遅らせる時間（秒）
     constexpr float BOSS_EXPLOSION_SOUND_DELAY = 0.4f;
+
+    // 地面からこれ以上高い場所には乗れない（地面の高さは 0）
+    constexpr float CLIMB_LIMIT_HEIGHT = 60.0f;
 }
 
 bool Boss::Start()
@@ -54,7 +59,7 @@ bool Boss::Start()
     m_bossClips[enBossClip_Slam].SetLoopFlag(false);
     m_bossClips[enBossClip_Hit].Load("Assets/animData/boss_hit.tka");
     m_bossClips[enBossClip_Hit].SetLoopFlag(false);
-    m_bossClips[enBossClip_Death].Load("Assets/animData/boss_death.tka");
+    m_bossClips[enBossClip_Death].Load("Assets/animData/boss_death_inplace.tka");
     m_bossClips[enBossClip_Death].SetLoopFlag(false);
 
     // モデル（このモデルはY軸が上）
@@ -93,6 +98,9 @@ void Boss::Update()
 
     if (m_isDead)
     {
+        // 倒れている間も、プレイヤーが体の中を通り抜けないようにする
+        PushPlayerOutOfCorpse(m_player, m_position, 125.0f + PLAYER_RADIUS);
+
         // 死亡中：動かず、死亡アニメーションを再生して、終わったら消す
         m_moveSpeed = Vector3(0.0f, 0.0f, 0.0f);
         m_bossState = enBossClip_Death;
@@ -175,10 +183,18 @@ void Boss::Update()
         }
     }
 
+    const Vector3 prevPosition = m_position;
     m_position = m_characterController.Execute(
         m_moveSpeed,
         1.0f / 60.0f
     );
+
+    // 障害物の上に乗ってしまったら、乗る前の位置に戻す（ジャンプで乗り上げ防止）
+    if (m_position.y > CLIMB_LIMIT_HEIGHT)
+    {
+        m_position = prevPosition;
+        m_characterController.SetPosition(prevPosition);
+    }
 
     if (!m_isDead && !m_isStaggering)
     {

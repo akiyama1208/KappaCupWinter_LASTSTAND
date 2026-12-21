@@ -252,7 +252,7 @@ bool ScoreResult::Start()
         SaveHighScore(m_total);
     }
     wchar_t highText[32];
-    swprintf_s(highText, 32, L"%06d", best);
+    swprintf_s(highText, 32, L"%05d", best);
     m_valueFonts[highRow].SetText(highText);
 
     // ランクのメダル
@@ -370,7 +370,7 @@ void ScoreResult::Update()
         {
             const float count = Progress(m_timer, start + COUNT_DELAY, TOTAL_COUNT_TIME);
             wchar_t text[32];
-            swprintf_s(text, 32, L"%06d", static_cast<int>(m_total * count));
+            swprintf_s(text, 32, L"%05d", static_cast<int>(m_total * count));
             m_valueFonts[r].SetText(text);
         }
     }

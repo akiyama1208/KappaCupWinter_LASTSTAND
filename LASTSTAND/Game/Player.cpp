@@ -12,6 +12,7 @@
 #include "GameCamera.h"
 #include "PlayerArea.h"
 #include "AmmoHud.h"
+#include "DodgeData.h"
 #include "physics/Physics.h"
 #include <stdio.h>
 #include <vector>
@@ -22,6 +23,16 @@ namespace
 	const float HEAL_EFFECT_HEIGHT = 80.0f;	// 回復エフェクトを出す高さ
 	const float HEAL_EFFECT_FOLLOW_TIME = 3.0f;	// 回復エフェクトがプレイヤーについてくる最大の時間（秒）。途中で消えたら、そこで終わる
 	bool g_isHealEffectFollowing = false;
+
+	// 回避（Aボタン／Jキー）
+	const float DODGE_COOLDOWN = 0.4f;		// 回避が終わってから、次の回避ができるまでの時間（秒）
+	const float DODGE_STICK_MIN = 0.3f;		// これ以上スティックを倒していたら、その向きへ回避する
+	AnimationClip* g_clips = nullptr;		// 通常のアニメーション＋回避のアニメーション
+	bool g_isDodging = false;				// 回避中か
+	float g_dodgeTimer = 0.0f;				// 回避を始めてからの時間
+	int g_dodgeType = 0;					// DodgeData::EnDodge
+	Vector3 g_dodgeDirection;				// 回避で進む向き
+	float g_dodgeCooldown = 0.0f;
 
 	// 銃口の光：移動しながら撃っても、プレイヤーについてくるようにする
 	const float MUZZLE_FLASH_FOLLOW_TIME = 0.25f;	// ついてくる時間（秒）
@@ -54,52 +65,192 @@ namespace
 	};
 }
 
+namespace
+{
+	// 回避を始める（スティックの向きと、構えているかどうかで、回避の種類と向きを決める）
+	void StartDodge(Player& player, const Vector3& input, bool hasInput)
+	{
+		// 構えているときはカメラの向きが正面。構えていないときはスティックの向きが正面
+		Vector3 front = player.m_facing;
+		if (!player.m_isAiming && hasInput)
+		{
+			front = input;
+		}
+		front.y = 0.0f;
+		if (front.Length() < 0.001f)
+		{
+			front = Vector3(1.0f, 0.0f, 0.0f);
+		}
+		front.Normalize();
+
+		// 正面から見た左の向き
+		const Vector3 left(front.z, 0.0f, -front.x);
+
+		int type = player.m_isDash ? DodgeData::enDodge_Run : DodgeData::enDodge_Forward;
+		Vector3 direction = front;
+		Vector3 faceDirection = front;
+
+		if (hasInput && player.m_isAiming)
+		{
+			const float forwardDot = input.Dot(front);
+			const float leftDot = input.Dot(left);
+
+			if (forwardDot >= 0.5f)
+			{
+				// 正面へ前転
+			}
+			else if (forwardDot <= -0.5f)
+			{
+				// 後ろへ：後ろを向いてから前転
+				direction = input;
+				faceDirection = input;
+			}
+			else if (leftDot > 0.0f)
+			{
+				// 正面を向いたまま、左へ回避
+				type = DodgeData::enDodge_Left;
+				direction = left;
+			}
+			else
+			{
+				// 正面を向いたまま、右へ回避
+				type = DodgeData::enDodge_Right;
+				direction = Vector3(-left.x, 0.0f, -left.z);
+			}
+		}
+
+		g_isDodging = true;
+		g_dodgeTimer = 0.0f;
+		g_dodgeType = type;
+		g_dodgeDirection = direction;
+
+		// 回避中はリロード・射撃を止める
+		player.m_isReloading = false;
+		player.m_fireAnimTimer = 0.0f;
+
+		// モデルの向きを決める（回避中は変えない）
+		if (!player.m_isAiming)
+		{
+			player.m_facing = faceDirection;
+		}
+		player.rotation.SetRotationYFromDirectionXZ(faceDirection);
+		player.m_modelRender.SetRotation(player.rotation);
+	}
+}
+
+namespace
+{
+	// エイムしながら走りながら撃つときの、後ろ・左・右のアニメーション（通常のアニメーションと回避のあとに並べる）
+	enum EnRunFireDir
+	{
+		enRunFireDir_Back,
+		enRunFireDir_Left,
+		enRunFireDir_Right,
+		enRunFireDir_Num,
+	};
+	constexpr int RUN_FIRE_CLIP_BASE = Player::enPlayerClip_Num + DodgeData::enDodge_Num;
+	constexpr int TOTAL_CLIP_COUNT = RUN_FIRE_CLIP_BASE + enRunFireDir_Num;
+
+	// 移動しながら撃つときのアニメーションを選ぶ（エイム中は、向いている方向に対する移動の向きで選ぶ）
+	int SelectMoveFireClip(const Player& player)
+	{
+		if (!player.m_isAiming)
+		{
+			return Player::enPlayerClip_RunFire;
+		}
+
+		Vector3 move(player.moveSpeed.x, 0.0f, player.moveSpeed.z);
+		move.Normalize();
+
+		const Vector3 forward = player.m_facing;
+		const Vector3 left(forward.z, 0.0f, -forward.x);
+
+		const float forwardDot = move.Dot(forward);
+		const float leftDot = move.Dot(left);
+
+		if (forwardDot >= 0.5f)
+		{
+			return Player::enPlayerClip_RunFire;
+		}
+		if (forwardDot <= -0.5f)
+		{
+			return RUN_FIRE_CLIP_BASE + enRunFireDir_Back;
+		}
+		if (leftDot > 0.0f)
+		{
+			return RUN_FIRE_CLIP_BASE + enRunFireDir_Left;
+		}
+		return RUN_FIRE_CLIP_BASE + enRunFireDir_Right;
+	}
+}
+
 Player::Player()
 {
 	//モデルを読み込む
 	// アニメーションクリップをロードする
-	m_animationClips[enPlayerClip_Idle].Load("Assets/animData/player_idle.tka");
-	m_animationClips[enPlayerClip_Idle].SetLoopFlag(true);
-	m_animationClips[enPlayerClip_AimIdle].Load("Assets/animData/player_aim_idle.tka");
-	m_animationClips[enPlayerClip_AimIdle].SetLoopFlag(true);
-	m_animationClips[enPlayerClip_Walk].Load("Assets/animData/player_walk.tka");
-	m_animationClips[enPlayerClip_Walk].SetLoopFlag(true);
-	m_animationClips[enPlayerClip_Run].Load("Assets/animData/player_run.tka");
-	m_animationClips[enPlayerClip_Run].SetLoopFlag(true);
-	m_animationClips[enPlayerClip_RunFire].Load("Assets/animData/player_run_fire.tka");
-	m_animationClips[enPlayerClip_RunFire].SetLoopFlag(true);
-	m_animationClips[enPlayerClip_FireHip].Load("Assets/animData/player_fire_hip.tka");
-	m_animationClips[enPlayerClip_FireHip].SetLoopFlag(true);
-	m_animationClips[enPlayerClip_FireAim].Load("Assets/animData/player_fire_aim.tka");
-	m_animationClips[enPlayerClip_FireAim].SetLoopFlag(true);
-	m_animationClips[enPlayerClip_Reload].Load("Assets/animData/player_reload.tka");
-	m_animationClips[enPlayerClip_Reload].SetLoopFlag(false);
-	m_animationClips[enPlayerClip_Hit].Load("Assets/animData/player_hit.tka");
-	m_animationClips[enPlayerClip_Hit].SetLoopFlag(false);
-	m_animationClips[enPlayerClip_CrouchIdle].Load("Assets/animData/player_crouch_idle.tka");
-	m_animationClips[enPlayerClip_CrouchIdle].SetLoopFlag(true);
-	m_animationClips[enPlayerClip_CrouchWalk].Load("Assets/animData/player_crouch_walk.tka");
-	m_animationClips[enPlayerClip_CrouchWalk].SetLoopFlag(true);
-	m_animationClips[enPlayerClip_HitHeavy].Load("Assets/animData/player_hit_heavy.tka");
-	m_animationClips[enPlayerClip_HitHeavy].SetLoopFlag(false);
-	m_animationClips[enPlayerClip_Death].Load("Assets/animData/player_death.tka");
-	m_animationClips[enPlayerClip_Death].SetLoopFlag(false);
-	m_animationClips[enPlayerClip_WalkBack].Load("Assets/animData/player_walk_back.tka");
-	m_animationClips[enPlayerClip_WalkBack].SetLoopFlag(true);
-	m_animationClips[enPlayerClip_WalkLeft].Load("Assets/animData/player_walk_left.tka");
-	m_animationClips[enPlayerClip_WalkLeft].SetLoopFlag(true);
-	m_animationClips[enPlayerClip_WalkRight].Load("Assets/animData/player_walk_right.tka");
-	m_animationClips[enPlayerClip_WalkRight].SetLoopFlag(true);
-	m_animationClips[enPlayerClip_RunBack].Load("Assets/animData/player_run_back.tka");
-	m_animationClips[enPlayerClip_RunBack].SetLoopFlag(true);
-	m_animationClips[enPlayerClip_RunLeft].Load("Assets/animData/player_run_left.tka");
-	m_animationClips[enPlayerClip_RunLeft].SetLoopFlag(true);
-	m_animationClips[enPlayerClip_RunRight].Load("Assets/animData/player_run_right.tka");
-	m_animationClips[enPlayerClip_RunRight].SetLoopFlag(true);
+	// アニメーションの配列を作る（通常のアニメーションのあとに、回避の4つを並べる）
+	// ModelRenderが使い続けるので、ここでは解放しない
+	g_clips = new AnimationClip[TOTAL_CLIP_COUNT];
+	g_isDodging = false;
+	g_dodgeCooldown = 0.0f;
+	g_clips[enPlayerClip_Idle].Load("Assets/animData/player_idle.tka");
+	g_clips[enPlayerClip_Idle].SetLoopFlag(true);
+	g_clips[enPlayerClip_AimIdle].Load("Assets/animData/player_aim_idle.tka");
+	g_clips[enPlayerClip_AimIdle].SetLoopFlag(true);
+	g_clips[enPlayerClip_Walk].Load("Assets/animData/player_walk.tka");
+	g_clips[enPlayerClip_Walk].SetLoopFlag(true);
+	g_clips[enPlayerClip_Run].Load("Assets/animData/player_run.tka");
+	g_clips[enPlayerClip_Run].SetLoopFlag(true);
+	g_clips[enPlayerClip_RunFire].Load("Assets/animData/player_run_fire.tka");
+	g_clips[enPlayerClip_RunFire].SetLoopFlag(true);
+	g_clips[enPlayerClip_FireHip].Load("Assets/animData/player_fire_hip.tka");
+	g_clips[enPlayerClip_FireHip].SetLoopFlag(true);
+	g_clips[enPlayerClip_FireAim].Load("Assets/animData/player_fire_aim.tka");
+	g_clips[enPlayerClip_FireAim].SetLoopFlag(true);
+	g_clips[enPlayerClip_Reload].Load("Assets/animData/player_reload.tka");
+	g_clips[enPlayerClip_Reload].SetLoopFlag(false);
+	g_clips[enPlayerClip_Hit].Load("Assets/animData/player_hit.tka");
+	g_clips[enPlayerClip_Hit].SetLoopFlag(false);
+	g_clips[enPlayerClip_CrouchIdle].Load("Assets/animData/player_crouch_idle.tka");
+	g_clips[enPlayerClip_CrouchIdle].SetLoopFlag(true);
+	g_clips[enPlayerClip_CrouchWalk].Load("Assets/animData/player_crouch_walk.tka");
+	g_clips[enPlayerClip_CrouchWalk].SetLoopFlag(true);
+	g_clips[enPlayerClip_HitHeavy].Load("Assets/animData/player_hit_heavy.tka");
+	g_clips[enPlayerClip_HitHeavy].SetLoopFlag(false);
+	g_clips[enPlayerClip_Death].Load("Assets/animData/player_death.tka");
+	g_clips[enPlayerClip_Death].SetLoopFlag(false);
+	g_clips[enPlayerClip_WalkBack].Load("Assets/animData/player_walk_back.tka");
+	g_clips[enPlayerClip_WalkBack].SetLoopFlag(true);
+	g_clips[enPlayerClip_WalkLeft].Load("Assets/animData/player_walk_left.tka");
+	g_clips[enPlayerClip_WalkLeft].SetLoopFlag(true);
+	g_clips[enPlayerClip_WalkRight].Load("Assets/animData/player_walk_right.tka");
+	g_clips[enPlayerClip_WalkRight].SetLoopFlag(true);
+	g_clips[enPlayerClip_RunBack].Load("Assets/animData/player_run_back.tka");
+	g_clips[enPlayerClip_RunBack].SetLoopFlag(true);
+	g_clips[enPlayerClip_RunLeft].Load("Assets/animData/player_run_left.tka");
+	g_clips[enPlayerClip_RunLeft].SetLoopFlag(true);
+	g_clips[enPlayerClip_RunRight].Load("Assets/animData/player_run_right.tka");
+	g_clips[enPlayerClip_RunRight].SetLoopFlag(true);
+	// 回避（ループしない）
+	g_clips[enPlayerClip_Num + DodgeData::enDodge_Forward].Load("Assets/animData/player_dodge_forward.tka");
+	g_clips[enPlayerClip_Num + DodgeData::enDodge_Forward].SetLoopFlag(false);
+	g_clips[enPlayerClip_Num + DodgeData::enDodge_Run].Load("Assets/animData/player_dodge_run.tka");
+	g_clips[enPlayerClip_Num + DodgeData::enDodge_Run].SetLoopFlag(false);
+	g_clips[enPlayerClip_Num + DodgeData::enDodge_Left].Load("Assets/animData/player_dodge_left.tka");
+	g_clips[enPlayerClip_Num + DodgeData::enDodge_Left].SetLoopFlag(false);
+	g_clips[enPlayerClip_Num + DodgeData::enDodge_Right].Load("Assets/animData/player_dodge_right.tka");
+	g_clips[enPlayerClip_Num + DodgeData::enDodge_Right].SetLoopFlag(false);
+	// エイムしながら走って撃つ（後ろ・左・右）
+	g_clips[RUN_FIRE_CLIP_BASE + enRunFireDir_Back].Load("Assets/animData/player_run_fire_back.tka");
+	g_clips[RUN_FIRE_CLIP_BASE + enRunFireDir_Back].SetLoopFlag(true);
+	g_clips[RUN_FIRE_CLIP_BASE + enRunFireDir_Left].Load("Assets/animData/player_run_fire_left.tka");
+	g_clips[RUN_FIRE_CLIP_BASE + enRunFireDir_Left].SetLoopFlag(true);
+	g_clips[RUN_FIRE_CLIP_BASE + enRunFireDir_Right].Load("Assets/animData/player_run_fire_right.tka");
+	g_clips[RUN_FIRE_CLIP_BASE + enRunFireDir_Right].SetLoopFlag(true);
 
 	// 銃つきのスキンモデル（このモデルはY軸が上）
 	m_modelRender.Init("Assets/modelData/navy_player/navy_soldier_gun.tkm",
-		m_animationClips, enPlayerClip_Num, enModelUpAxisY);
+		g_clips, TOTAL_CLIP_COUNT, enModelUpAxisY);
 	// 初期位置
 	position = Vector3(150.0f, 0.0f, 0.0f);
 	// 最初は進行方向（+X）を向く
@@ -126,11 +277,97 @@ Player::Player()
 	m_hpBarRender.SetMulColor(Vector4(0.0f, 1.0f, 0.0f, 1.0f));
 }
 
+namespace
+{
+	// ステージから落ちたときのリスポーン
+	constexpr float FALL_LIMIT_Y = -300.0f;			// これより低くなったら、落ちたとみなす
+	constexpr float SAFE_RECORD_INTERVAL = 0.25f;	// 安全な位置を記録する間隔（秒）
+	constexpr int   SAFE_HISTORY_COUNT = 8;			// 記録する数（古い位置に戻るので、足場の端で落ちても、落ちにくい位置に戻れる）
+	constexpr float RESPAWN_INVINCIBLE_TIME = 2.0f;	// リスポーン直後の無敵時間（秒）
+
+	Vector3 g_safeHistory[SAFE_HISTORY_COUNT];		// 地面に立っていた位置の記録（先頭が一番古い）
+	int     g_safeCount = 0;
+	float   g_safeTimer = 0.0f;
+
+	// 地面に立っている位置を記録して、落ちたら記録した位置に戻す
+	void UpdateFallRespawn(Player& player)
+	{
+		const float deltaTime = 1.0f / 60.0f;
+
+		if (player.position.y < FALL_LIMIT_Y)
+		{
+			// 落ちた：一番古い記録（約2秒前に立っていた位置）へ戻す
+			if (g_safeCount > 0)
+			{
+				const Vector3 respawnPosition = g_safeHistory[0];
+
+				player.moveSpeed = Vector3(0.0f, 0.0f, 0.0f);
+				player.position = respawnPosition;
+				player.characterController.SetPosition(respawnPosition);
+				player.m_modelRender.SetPosition(respawnPosition);
+
+				// 回避の途中だったら止める
+				g_isDodging = false;
+
+				// 戻った直後は敵の攻撃を受けない
+				if (player.m_invincibleTimer < RESPAWN_INVINCIBLE_TIME)
+				{
+					player.m_invincibleTimer = RESPAWN_INVINCIBLE_TIME;
+				}
+
+				// 記録をやり直す
+				for (int i = 0; i < SAFE_HISTORY_COUNT; i++)
+				{
+					g_safeHistory[i] = respawnPosition;
+				}
+				g_safeCount = SAFE_HISTORY_COUNT;
+				g_safeTimer = 0.0f;
+			}
+			return;
+		}
+
+		// 地面に立っているときだけ、一定の間隔で位置を記録する
+		if (!player.characterController.IsOnGround())
+		{
+			return;
+		}
+
+		g_safeTimer += deltaTime;
+		if (g_safeTimer < SAFE_RECORD_INTERVAL && g_safeCount > 0)
+		{
+			return;
+		}
+		g_safeTimer = 0.0f;
+
+		if (g_safeCount < SAFE_HISTORY_COUNT)
+		{
+			// 最初は、同じ位置で全部を埋める
+			for (int i = g_safeCount; i < SAFE_HISTORY_COUNT; i++)
+			{
+				g_safeHistory[i] = player.position;
+			}
+			g_safeCount = SAFE_HISTORY_COUNT;
+		}
+		else
+		{
+			for (int i = 0; i < SAFE_HISTORY_COUNT - 1; i++)
+			{
+				g_safeHistory[i] = g_safeHistory[i + 1];
+			}
+			g_safeHistory[SAFE_HISTORY_COUNT - 1] = player.position;
+		}
+	}
+}
+
 bool Player::Start()
 {
 	// 前回のエフェクトの情報を消しておく（リトライ時に消えたエフェクトを触らないため）
 	g_muzzleFlashes.clear();
 	g_isHealEffectFollowing = false;
+	g_isDodging = false;
+	g_dodgeCooldown = 0.0f;
+	g_safeCount = 0;
+	g_safeTimer = 0.0f;
 
 	// 照準を取得
 	m_aim = FindGO<Aim>("aim");
@@ -243,6 +480,9 @@ void Player::Update()
 
 	//移動処理
 	Move();
+
+	// ステージから落ちたら、直前に立っていた位置へ戻す
+	UpdateFallRespawn(*this);
 	// 無敵時間を更新
 	if (m_invincibleTimer > 0.0f)
 	{
@@ -329,7 +569,11 @@ void Player::PlayAnimationByState()
 	bool isMoving = fabsf(moveSpeed.x) >= 0.001f || fabsf(moveSpeed.z) >= 0.001f;
 	int clip = enPlayerClip_Idle;
 
-	if (m_heavyHitTimer > 0.0f)
+	if (g_isDodging)
+	{
+		clip = enPlayerClip_Num + g_dodgeType;
+	}
+	else if (m_heavyHitTimer > 0.0f)
 	{
 		clip = enPlayerClip_HitHeavy;
 	}
@@ -350,7 +594,7 @@ void Player::PlayAnimationByState()
 	{
 		if (isMoving)
 		{
-			clip = enPlayerClip_RunFire;
+			clip = SelectMoveFireClip(*this);
 		}
 		else if (m_isAiming)
 		{
@@ -389,6 +633,9 @@ void Player::UpdateFootstep(int clip)
 		{ enPlayerClip_RunBack,    0.700f, 0.20f, 0.55f, SoundVolume::FOOTSTEP_RUN },
 		{ enPlayerClip_RunLeft,    0.700f, 0.23f, 0.58f, SoundVolume::FOOTSTEP_RUN },
 		{ enPlayerClip_RunRight,   0.733f, 0.20f, 0.57f, SoundVolume::FOOTSTEP_RUN },
+		{ RUN_FIRE_CLIP_BASE + enRunFireDir_Back,  0.700f, 0.20f, 0.55f, SoundVolume::FOOTSTEP_RUN },
+		{ RUN_FIRE_CLIP_BASE + enRunFireDir_Left,  0.700f, 0.23f, 0.58f, SoundVolume::FOOTSTEP_RUN },
+		{ RUN_FIRE_CLIP_BASE + enRunFireDir_Right, 0.733f, 0.20f, 0.57f, SoundVolume::FOOTSTEP_RUN },
 	};
 
 	const FootstepTiming* timing = nullptr;
@@ -495,6 +742,54 @@ void Player::Move()
 	forward.y = 0.0f;
 	right.y = 0.0f;
 
+	// 回避の向きに使う、スティックを倒した方向（カメラから見た向き）
+	Vector3 dodgeInput = right * stickL.x + forward * stickL.y;
+	dodgeInput.y = 0.0f;
+	const bool hasDodgeInput = (stickL.x * stickL.x + stickL.y * stickL.y) >=
+		DODGE_STICK_MIN * DODGE_STICK_MIN && dodgeInput.Length() > 0.001f;
+	if (hasDodgeInput)
+	{
+		dodgeInput.Normalize();
+	}
+
+	if (g_dodgeCooldown > 0.0f)
+	{
+		g_dodgeCooldown -= 1.0f / 60.0f;
+	}
+
+	// 回避中：アニメーションに合わせた距離だけ進む（スティックは効かない）
+	if (g_isDodging)
+	{
+		const float deltaTime = 1.0f / 60.0f;
+		const float before = DodgeData::GetDistance(g_dodgeType, g_dodgeTimer);
+		const float after = DodgeData::GetDistance(g_dodgeType, g_dodgeTimer + deltaTime);
+		const float dodgeSpeed = (after - before) / deltaTime;
+
+		moveSpeed.x = g_dodgeDirection.x * dodgeSpeed;
+		moveSpeed.z = g_dodgeDirection.z * dodgeSpeed;
+
+		g_dodgeTimer += deltaTime;
+		if (g_dodgeTimer >= DodgeData::GetDuration(g_dodgeType))
+		{
+			g_isDodging = false;
+			g_dodgeCooldown = DODGE_COOLDOWN;
+		}
+
+		if (characterController.IsOnGround())
+		{
+			moveSpeed.y = 0.0f;
+		}
+		else
+		{
+			moveSpeed.y -= 4.5f;
+		}
+
+		PlayerArea::LimitSpeed(position, moveSpeed, deltaTime);
+		position = characterController.Execute(moveSpeed, deltaTime);
+		m_modelRender.SetPosition(position);
+		return;
+	}
+
 	// 移動速度
 	float speed = 400.0f;
 	m_isDash = false;
@@ -534,13 +829,13 @@ void Player::Move()
 	{
 		//重力を無くす
 		moveSpeed.y = 0.0f;
-		//Aボタンが押されたら
+		//Aボタン（Jキー）が押されたら回避する
 		if (g_pad[0]->IsTrigger(enButtonA))
 		{
-			//ジャンプさせる
-			if (m_heavyHitTimer <= 0.0f && m_hitAnimTimer <= 0.0f && !m_isCrouching)
+			if (m_heavyHitTimer <= 0.0f && m_hitAnimTimer <= 0.0f && !m_isCrouching &&
+				g_dodgeCooldown <= 0.0f)
 			{
-				moveSpeed.y = 350.0f;
+				StartDodge(*this, dodgeInput, hasDodgeInput);
 			}
 		}
 	}
@@ -563,6 +858,12 @@ void Player::Move()
 
 void Player::Rotation()
 {
+	// 回避中は向きを変えない
+	if (g_isDodging)
+	{
+		return;
+	}
+
 	if (m_isAiming && m_gameCamera != nullptr)
 	{
 		// エイム中はカメラの水平方向を向く
@@ -617,6 +918,12 @@ void Player::ManageState()
 
 void Player::Shoot()
 {
+	// 回避中は撃てない
+	if (g_isDodging)
+	{
+		return;
+	}
+
 	// 倒れている間・被弾でよろけている間は撃てない
 	if (m_heavyHitTimer > 0.0f || m_hitAnimTimer > 0.0f)
 	{
@@ -750,6 +1057,12 @@ void Player::RecoverAmmo(int amount)
 
 void Player::Reload()
 {
+	// 回避中はリロードできない
+	if (g_isDodging)
+	{
+		return;
+	}
+
 	// 倒れている間・被弾でよろけている間はリロードできない
 	if (m_heavyHitTimer > 0.0f || m_hitAnimTimer > 0.0f)
 	{
@@ -862,6 +1175,12 @@ void Player::TakeDamage(int damage, float invincibleTime, bool isHeavy)
 		return;
 	}
 
+	// 回避で転がっている間はダメージを受けない
+	if (g_isDodging && g_dodgeTimer <= DodgeData::INVINCIBLE_END[g_dodgeType])
+	{
+		return;
+	}
+
 	// HPを減らす
 	m_hp -= damage;
 
@@ -879,6 +1198,7 @@ void Player::TakeDamage(int damage, float invincibleTime, bool isHeavy)
 		if (isHeavy)
 		{
 			// 大ダメージ：倒れて起き上がるまで操作不能。起き上がるまで無敵にする
+			g_isDodging = false;
 			m_heavyHitTimer = HEAVY_HIT_TIME;
 			m_isReloading = false;
 			m_fireAnimTimer = 0.0f;
