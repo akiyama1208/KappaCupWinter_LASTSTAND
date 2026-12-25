@@ -24,7 +24,21 @@ public:
 			return result;
 		}
 
-		const Vector3 carDirection = AvoidCars(position, direction, radius);
+		// よけ始めた向きは、しばらく変えない（行ったり来たりを防ぐ）
+		if (m_holdTimer > 0.0f)
+		{
+			const Vector3 held = Rotate(direction, m_holdAngle);
+			const float holdLook = (maxLook < LOOK_DISTANCE) ? maxLook : LOOK_DISTANCE;
+			if (!WillEnterCarZone(position, held, radius + CAR_MARGIN) &&
+				FreeDistance(position, held, radius, holdLook) >= holdLook)
+			{
+				m_detouring = true;
+				return held;
+			}
+			m_holdTimer = 0.0f;
+		}
+
+		const Vector3 carDirection = AvoidCars(position, direction, radius, maxLook + 150.0f);
 		if (m_detouring)
 		{
 			return carDirection;
@@ -57,21 +71,55 @@ public:
 			}
 		}
 		m_side = (bestAngle >= 0.0f) ? 1.0f : -1.0f;
+		m_holdAngle = bestAngle;
+		m_holdTimer = HOLD_TIME;
 		return Rotate(direction, bestAngle);
 	}
 
 
 	// 車やドラム缶の近くか（marginは、範囲の外側に足す距離）
-	static bool IsNearObstacle(const Vector3& position, float margin)
+	static bool IsNearObstacle(const Vector3& position, float margin, int zoneCount = 1000)
 	{
-		return IsInCarZone(position, margin);
+		return IsInCarZone(position, margin, zoneCount);
+	}
+
+	// 敵からプレイヤーまでの間に、車があるか
+	// プレイヤーのすぐ手前（車の隣にいるとき）は調べないので、
+	// 車の隣にいるだけなら false、車の向こう側に回り込まれたときだけ true
+	static bool CarBlocksPath(const Vector3& from, const Vector3& to, float margin)
+	{
+		constexpr float IGNORE_NEAR_TARGET = 200.0f;
+		Vector3 diff = to - from;
+		diff.y = 0.0f;
+		const float length = diff.Length();
+		if (length <= IGNORE_NEAR_TARGET)
+		{
+			return false;
+		}
+		const float checkLength = length - IGNORE_NEAR_TARGET;
+		const int steps = static_cast<int>(checkLength / 40.0f) + 1;
+		for (int i = 1; i <= steps; i++)
+		{
+			const float t = (checkLength * static_cast<float>(i) / static_cast<float>(steps)) / length;
+			if (IsInCarZone(from + diff * t, margin, CAR_ZONE_COUNT))
+			{
+				return true;
+			}
+		}
+		return false;
 	}
 
 	// 車の周りには近づかない（敵が車の横で止まるのを防ぐ）
 	// 進む先が車の範囲に入るなら、入らない向きへ変える
-	Vector3 AvoidCars(const Vector3& position, const Vector3& direction, float radius)
+	Vector3 AvoidCars(const Vector3& position, const Vector3& direction, float radius, float targetDistance)
 	{
 		const float margin = radius + CAR_MARGIN;
+
+		// 行き先そのものが車の範囲の中なら、よけない（範囲の縁で行ったり来たりするのを防ぐ）
+		if (IsInCarZone(position + direction * targetDistance, margin))
+		{
+			return direction;
+		}
 
 		// すでに範囲の中にいるときは、そのまま進ませる（出られなくなるのを防ぐ）
 		if (IsInCarZone(position, margin))
@@ -94,6 +142,8 @@ public:
 				{
 					m_side = s;
 					m_detouring = true;
+					m_holdAngle = angle * s;
+					m_holdTimer = HOLD_TIME;
 					return candidate;
 				}
 			}
@@ -105,6 +155,11 @@ public:
 	// before：動く前の位置 / after：動いたあとの位置 / moveSpeed：渡した速度 / isWalking：歩こうとしたか
 	void Update(const Vector3& before, const Vector3& after, const Vector3& moveSpeed, bool isWalking, float deltaTime)
 	{
+		if (m_holdTimer > 0.0f)
+		{
+			m_holdTimer -= deltaTime;
+		}
+
 		if (m_detouring)
 		{
 			m_detourTime += deltaTime;
@@ -218,6 +273,7 @@ public:
 	void Reset()
 	{
 		m_detourTime = 0.0f;
+		m_holdTimer = 0.0f;
 		m_detouring = false;
 		m_blockedTimer = 0.0f;
 		m_avoidTimer = 0.0f;
@@ -227,7 +283,7 @@ public:
 
 private:
 	// 車やドラム缶の範囲（X最小, X最大, Z最小, Z最大）。ステージの車の大きさから求めた値
-	static bool IsInCarZone(const Vector3& p, float margin)
+	static bool IsInCarZone(const Vector3& p, float margin, int zoneCount = 1000)
 	{
 		static const float cars[][4] = {
 			{ 1685.0f, 2215.0f, -300.0f, -102.0f },
@@ -252,8 +308,11 @@ private:
 			{ 11480.0f, 11540.0f, 470.0f, 530.0f },
 			{ 11600.0f, 11660.0f, -570.0f, -510.0f },
 		};
-		for (const auto& c : cars)
+		const int total = static_cast<int>(sizeof(cars) / sizeof(cars[0]));
+		const int count = (zoneCount < total) ? zoneCount : total;
+		for (int i = 0; i < count; i++)
 		{
+			const float* c = cars[i];
 			if (p.x > c[0] - margin && p.x < c[1] + margin &&
 				p.z > c[2] - margin && p.z < c[3] + margin)
 			{
@@ -312,6 +371,8 @@ private:
 		return nearest;
 	}
 
+	static constexpr int   CAR_ZONE_COUNT = 6;       // 範囲の表の、はじめの何個が車か（残りはドラム缶）
+	static constexpr float HOLD_TIME = 1.6f;         // よけた向きを保つ時間（秒）
 	static constexpr float CAR_MARGIN = 60.0f;       // 車の周りに空ける余裕
 	static constexpr float LOOK_DISTANCE = 400.0f;   // 先読みする距離
 	static constexpr float RAY_HEIGHT = 50.0f;       // 調べる高さ（足元から）。これより低い段差は、よけない
@@ -325,6 +386,8 @@ private:
 	float m_avoidTimer = 0.0f;
 	int   m_repeatCount = 0;
 	float m_repeatTimer = 0.0f;
+	float m_holdTimer = 0.0f;                        // よけた向きを保つ残り時間
+	float m_holdAngle = 0.0f;                        // 保つ向き（度）
 	float m_detourTime = 0.0f;
 	bool  m_detouring = false;                       // 前がふさがっていて、よけた向きに歩いている
 	float m_side = 1.0f;                             // ずれる向き（1：右、-1：左）

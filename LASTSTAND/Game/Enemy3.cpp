@@ -67,6 +67,8 @@ bool Enemy3::Start()
     m_enemy3Clips[WALK_BACK_CLIP].SetLoopFlag(true);
 
     // モデル
+    // レイトレの対象にしない（ゲームを始めた直後に、前の位置に薄く残るのを防ぐ）
+    m_modelRender.SetRaytracingWorld(false);
     m_modelRender.Init("Assets/modelData/piston_mech_bruiser_LOD/piston_mech_bruiser_20k.tkm",
         m_enemy3Clips, WALK_BACK_CLIP + 1, enModelUpAxisY);
     m_modelRender.SetPosition(Vector3(m_position.x, m_position.y + 100.0f, m_position.z));
@@ -175,6 +177,12 @@ void Enemy3::Update()
 
     m_isWalkBack = false;
 
+    // 間に車があって、回り込まないとプレイヤーに届かないか
+    if (m_player != nullptr)
+    {
+        m_isPlayerCovered = ObstacleAvoider::CarBlocksPath(m_position, m_player->position, 50.0f);
+    }
+
     if (m_jumpPhase != enJumpPhase_None)
     {
         // ジャンプ攻撃中は被弾でひるまない
@@ -205,8 +213,7 @@ void Enemy3::Update()
             m_moveSpeed = Vector3(0.0f, 0.0f, 0.0f);
             m_animationState = enAnimationState_Hit;
         }
-        else if (ObstacleAvoider::IsNearObstacle(m_player->position, ENEMY_RADIUS + 60.0f) &&
-            !ObstacleAvoider::IsNearObstacle(m_position, ENEMY_RADIUS + 60.0f))
+        else if (m_isPlayerCovered && !ObstacleAvoider::IsNearObstacle(m_position, ENEMY_RADIUS + 60.0f, 6))
         {
             // プレイヤーが車やドラム缶のそばにいるときは、回り込まずに、弾が届かない距離まで後ろへ下がる
             if (distance < KEEP_AWAY_DISTANCE && distance > 0.001f)

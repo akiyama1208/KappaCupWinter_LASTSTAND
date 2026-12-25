@@ -178,6 +178,10 @@ void Title::Update()
 
         if (m_selected == enMenu_Start)
         {
+            // ゲームの最初の1フレームより先に、画面を黒くしておく（前のゲームの画面が一瞬見えるのを隠す）
+            ScreenFade* fade = NewGO<ScreenFade>(20);
+            fade->Init(0.5f, 0.3f);
+
             NewGO<Game>(0, "game");
         }
         else

@@ -4,7 +4,7 @@
 namespace PlayerArea
 {
     // 最後のエリアの入口。プレイヤーのXがこの値以上になると、ボスが出る（条件が揃っているとき）
-    constexpr float BOSS_AREA_ENTER_X = 12500.0f;
+    constexpr float BOSS_AREA_ENTER_X = 13000.0f;
 
     // ふだん動ける範囲（ステージに合わせて変える）
     constexpr float NORMAL_MIN_X = -500.0f;
@@ -14,9 +14,9 @@ namespace PlayerArea
 
     // 最後のエリアの範囲（入口の線から先、奥の壁まで）
     constexpr float BOSS_MIN_X = BOSS_AREA_ENTER_X;
-    constexpr float BOSS_MAX_X = 17500.0f;
-    constexpr float BOSS_MIN_Z = -2000.0f;
-    constexpr float BOSS_MAX_Z = 2000.0f;
+    constexpr float BOSS_MAX_X = 16000.0f;
+    constexpr float BOSS_MIN_Z = -3000.0f;
+    constexpr float BOSS_MAX_Z = 3000.0f;
 
     // 最後のエリアに閉じ込めているか
     inline bool& IsLocked()

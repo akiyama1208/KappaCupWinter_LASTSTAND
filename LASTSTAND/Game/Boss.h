@@ -95,10 +95,10 @@ private:
     // 範囲攻撃
     float m_slamImpactTime = 2.37f;              // 着地して衝撃が出る時間
     float m_slamDuration = 8.0f;                 // 範囲攻撃の最大の長さ（アニメーションが終わったら、その前に終わる）
-    float m_slamRange = 1800.0f;                 // この距離以内なら範囲攻撃を選ぶ
+    float m_slamRange = 3500.0f;                 // この距離以内なら範囲攻撃を選ぶ（遠いときは、飛んで近づく）
     float m_slamRadius = 500.0f;                 // 着地点から衝撃の届く範囲
     float m_slamTakeoffTime = 0.93f;             // 踏み切る時間
-    float m_slamMaxDistance = 1500.0f;           // 1回で飛ぶ最大距離
+    float m_slamMaxDistance = 2200.0f;           // 1回で飛ぶ最大距離
     float m_slamStopDistance = 150.0f;           // プレイヤーの手前でこの距離だけ余して着地する
     Vector3 m_slamDirection;                     // 飛ぶ向き
     float m_slamSpeed = 0.0f;                    // 空中の水平速度

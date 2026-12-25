@@ -2,7 +2,6 @@
 #include "SceneSound.h"
 #include "HudLayout.h"
 #include "Game.h"
-#include "ScreenMotion.h"
 #include "BackGround.h"
 #include "Player.h"
 #include "GameCamera.h"
@@ -98,12 +97,56 @@ namespace
     bool g_isWaveActive = false; // 敵が出ているか
 }
 
+namespace
+{
+    // ボス戦に入るときに重くならないよう、ボスのモデルとアニメーションを先に読み込んでおく
+    constexpr int   PRELOAD_CLIP_COUNT = 8;
+    constexpr float BOSS_PRELOAD_DISTANCE = 2500.0f;   // ボスエリアの手前、何ユニットで読み込みを始めるか
+
+    struct BossPreload
+    {
+        AnimationClip clips[PRELOAD_CLIP_COUNT];
+        ModelRender model;
+    };
+    BossPreload* g_bossPreload = nullptr;
+
+    void StartBossPreload()
+    {
+        if (g_bossPreload != nullptr)
+        {
+            return;
+        }
+        g_bossPreload = new BossPreload();
+        const char* files[PRELOAD_CLIP_COUNT] = {
+            "boss_idle", "boss_walk", "boss_walk_back", "boss_attack",
+            "boss_barrage", "boss_slam", "boss_hit", "boss_death_inplace"
+        };
+        for (int i = 0; i < PRELOAD_CLIP_COUNT; i++)
+        {
+            const std::string path = std::string("Assets/animData/") + files[i] + ".tka";
+            g_bossPreload->clips[i].Load(path.c_str());
+        }
+        g_bossPreload->model.Init("Assets/modelData/boss/BossMech.tkm",
+            g_bossPreload->clips, PRELOAD_CLIP_COUNT, enModelUpAxisY);
+        g_bossPreload->model.SetPosition(Vector3(0.0f, -10000.0f, 0.0f));
+        g_bossPreload->model.Update();
+    }
+
+    void EndBossPreload()
+    {
+        delete g_bossPreload;
+        g_bossPreload = nullptr;
+    }
+}
+
 Game::Game()
 {
 }
 
 Game::~Game()
 {
+    EndBossPreload();
+
     // プレイヤー弾を削除
     std::vector<Bullet*> bullets = FindGOs<Bullet>("bullet");
 
@@ -284,9 +327,9 @@ bool Game::Start()
     g_clearSecond = 0;
     g_isTimeFrozen = false;
 
-    // 開始直後の数フレーム（読み込み中の白い画面）を隠す
-    ScreenFade* fade = NewGO<ScreenFade>(20);
-    fade->Init(0.5f, 0.3f);
+    // ボス戦のBGMと爆発音は大きいので、ボスエリアに入るときに重くならないよう、ここで先に読み込む
+    SceneSound::Register(SceneSound::enSound_BossBgm);
+    SceneSound::Register(SceneSound::enSound_BossExplosion);
 
     return true;
 }
@@ -472,6 +515,14 @@ void Game::Update()
         g_isWaveActive = true;
     }
 
+    // ボスエリアの手前まで来たら、ボスのデータを先に読み込む
+    if (!m_isBossSpawned &&
+        g_waveIndex >= WAVE_COUNT &&
+        m_player->position.x >= BOSS_AREA_ENTER_X - BOSS_PRELOAD_DISTANCE)
+    {
+        StartBossPreload();
+    }
+
     // プレイヤーが最後のエリアに入ったらBossを出現させる
     if (!m_isBossSpawned &&
         g_waveIndex >= WAVE_COUNT &&
@@ -479,6 +530,7 @@ void Game::Update()
     {
         OutputDebugStringA("Boss Spawn Start\n");
 
+        EndBossPreload();
         m_boss = NewGO<Boss>(0, "boss");
         m_isBossSpawned = true;
 

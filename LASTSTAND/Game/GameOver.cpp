@@ -166,7 +166,7 @@ void GameOver::Update()
     swprintf_s(
         scoreText,
         64,
-        L"%06d",
+        L"%05d",
         m_score
     );
 

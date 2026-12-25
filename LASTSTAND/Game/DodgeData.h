@@ -55,8 +55,9 @@ namespace DodgeData
         35
     };
 
-    // 無敵の時間（回避を始めてからの秒数）。転がっている間だけ攻撃をよける（距離の85%を進むまで）
-    constexpr float INVINCIBLE_END[enDodge_Num] = { 0.73f, 0.63f, 0.73f, 0.73f };
+    // 無敵の時間（回避を始めてからの秒数）。回避の動きが終わるまで、攻撃をよける
+    // 回避の長さは、前転1.17秒・ダッシュ前転1.07秒・左右1.13秒
+    constexpr float INVINCIBLE_END[enDodge_Num] = { 1.17f, 1.07f, 1.13f, 1.13f };
 
     inline const float* GetTable(int type)
     {

@@ -39,6 +39,7 @@ private:
     // 後ろ歩きのクリップを足すため、この敵専用のクリップ一覧を持つ（0〜4は共通、5が後ろ歩き）
     static constexpr int WALK_BACK_CLIP = enAnimationClip_Num;
     AnimationClip m_enemy3Clips[enAnimationClip_Num + 1];
+    bool m_isPlayerCovered = false;       // プレイヤーが車やドラム缶のそばにいるか
     bool m_isWalkBack = false;            // 後ろへ下がっているか
     bool m_isWalkBackPlaying = false;     // 後ろ歩きを再生中か
 

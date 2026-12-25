@@ -12,6 +12,8 @@
 namespace
 {
     constexpr float ENEMY_RADIUS = 40.0f;    // 敵のカプセルの半径
+    constexpr float RETREAT_SPEED = 130.0f;          // 後ろへ下がる速さ（後ろ歩きの足の動きに合わせた値）
+    constexpr float KEEP_AWAY_DISTANCE = 1400.0f;   // プレイヤーが障害物のそばにいるとき、離れる距離（弾の届く1200より少し遠く）
     constexpr float PLAYER_RADIUS = 40.0f;   // プレイヤーのカプセルの半径
 }
 
@@ -27,19 +29,23 @@ bool Enemy::Start()
     m_player = FindGO<Player>("player");
 
     //アニメーションクリップをロードする
-    m_animationClips[enAnimationClip_Idle].Load("Assets/animData/enemy1_idle.tka");
-    m_animationClips[enAnimationClip_Idle].SetLoopFlag(true);
-    m_animationClips[enAnimationClip_Walk].Load("Assets/animData/enemy1_run.tka");
-    m_animationClips[enAnimationClip_Walk].SetLoopFlag(true);
-    m_animationClips[enAnimationClip_Attack].Load("Assets/animData/enemy1_attack.tka");
-    m_animationClips[enAnimationClip_Attack].SetLoopFlag(false);
-    m_animationClips[enAnimationClip_Death].Load("Assets/animData/enemy1_death_inplace.tka");
-    m_animationClips[enAnimationClip_Death].SetLoopFlag(false);
-    m_animationClips[enAnimationClip_Hit].Load("Assets/animData/enemy1_hit.tka");
-    m_animationClips[enAnimationClip_Hit].SetLoopFlag(false);
+    m_enemy1Clips[enAnimationClip_Idle].Load("Assets/animData/enemy1_idle.tka");
+    m_enemy1Clips[enAnimationClip_Idle].SetLoopFlag(true);
+    m_enemy1Clips[enAnimationClip_Walk].Load("Assets/animData/enemy1_run.tka");
+    m_enemy1Clips[enAnimationClip_Walk].SetLoopFlag(true);
+    m_enemy1Clips[enAnimationClip_Attack].Load("Assets/animData/enemy1_attack.tka");
+    m_enemy1Clips[enAnimationClip_Attack].SetLoopFlag(false);
+    m_enemy1Clips[enAnimationClip_Death].Load("Assets/animData/enemy1_death_inplace.tka");
+    m_enemy1Clips[enAnimationClip_Death].SetLoopFlag(false);
+    m_enemy1Clips[enAnimationClip_Hit].Load("Assets/animData/enemy1_hit.tka");
+    m_enemy1Clips[enAnimationClip_Hit].SetLoopFlag(false);
+    m_enemy1Clips[ENEMY1_WALK_BACK_CLIP].Load("Assets/animData/enemy1_walk_back.tka");
+    m_enemy1Clips[ENEMY1_WALK_BACK_CLIP].SetLoopFlag(true);
 
     // 敵モデルを読み込む
-    m_modelRender.Init("Assets/modelData/robot_start_TKM/robot_start.tkm", m_animationClips, enAnimationClip_Num, enModelUpAxisY);
+    // レイトレの対象にしない（ゲームを始めた直後に、前の位置に薄く残るのを防ぐ）
+    m_modelRender.SetRaytracingWorld(false);
+    m_modelRender.Init("Assets/modelData/robot_start_TKM/robot_start.tkm", m_enemy1Clips, ENEMY1_WALK_BACK_CLIP + 1, enModelUpAxisY);
     m_modelRender.SetPosition(Vector3(m_position.x, m_position.y + 75.0f, m_position.z));
     m_modelRender.Update();
 
@@ -179,6 +185,11 @@ void Enemy::Update()
     float attackWait = 0.2f;      // 攻撃と攻撃の間の待ち時間（秒）
     float hitTime = 1.43f;        // 被弾アニメーションの長さ（秒）
 
+    m_isWalkBack = false;
+
+    // 間に車があって、回り込まないとプレイヤーに届かないか
+    m_isPlayerInCover = ObstacleAvoider::CarBlocksPath(m_position, m_player->position, 50.0f);
+
     // 被弾アニメーションの経過時間
     if (m_isHit)
     {
@@ -221,6 +232,26 @@ void Enemy::Update()
             PlaySE(SoundId::ENEMY_PUNCH_HIT, SoundVolume::ENEMY_PUNCH_HIT);
         }
     }
+    else if (distance <= detectionRange && m_isPlayerInCover &&
+        !ObstacleAvoider::IsNearObstacle(m_position, ENEMY_RADIUS + 60.0f, 6))
+    {
+        // 間に車があるときは、回り込まずに、離れる距離まで後ろへ下がる
+        m_attackTimer = 0.0f;
+        m_hasHit = false;
+        if (distance < KEEP_AWAY_DISTANCE && distance > 0.001f)
+        {
+            Vector3 away = direction * (-1.0f);
+            away.Normalize();
+            m_moveSpeed = m_avoider.Steer(m_position, away, ENEMY_RADIUS, 400.0f) * RETREAT_SPEED;
+            m_animationState = enAnimationState_Walk;
+            m_isWalkBack = true;   // プレイヤーの方を向いたまま、後ろへ歩く
+        }
+        else
+        {
+            m_moveSpeed = Vector3(0.0f, 0.0f, 0.0f);
+            m_animationState = enAnimationState_Idle;
+        }
+    }
     else if (distance <= detectionRange)
     {
         // 追跡
@@ -254,7 +285,24 @@ void Enemy::Update()
         1.033f, 0.23f, 0.76f,
         SoundId::ENEMY1_STEP_FIRST, SoundVolume::ENEMY1_STEP, 1500.0f);
 
-    PlayAnimation();
+    // 後ろへ下がっているときは、後ろ歩きのアニメーションにする
+    if (m_isWalkBack)
+    {
+        if (!m_isWalkBackPlaying)
+        {
+            m_modelRender.PlayAnimation(ENEMY1_WALK_BACK_CLIP, 0.1f);
+            m_isWalkBackPlaying = true;
+        }
+    }
+    else
+    {
+        if (m_isWalkBackPlaying)
+        {
+            m_isWalkBackPlaying = false;
+            m_previousAnimationState = enAnimationState_Death;   // 次の再生を必ず行う
+        }
+        PlayAnimation();
+    }
     m_modelRender.Update();
 }
 
@@ -339,9 +387,4 @@ void Enemy::TakeDamage(int damage)
         m_isHit = true;
         m_hitTimer = 0.0f;
     }
-
-    // HPをログに表示
-    char text[100];
-    sprintf_s(text, "Enemy HP: %d\n", m_hp);
-    OutputDebugStringA(text);
 }

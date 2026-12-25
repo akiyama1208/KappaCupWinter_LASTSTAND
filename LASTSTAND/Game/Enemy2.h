@@ -82,9 +82,9 @@ private:
     float                m_modelOffsetY = 0.0f;
 
     float                m_detectionRange = 3500.0f;   // これより遠いと追ってこない
-    float                m_attackRange = 1800.0f;      // この距離以内なら止まって撃つ
+    float                m_attackRange = 2300.0f;      // この距離以内なら止まって撃つ
     float                m_retreatDistance = 1000.0f;  // これより近づかれたら離れる
-    float                m_retreatSpeed = 150.0f;
+    float                m_retreatSpeed = 280.0f;
     float                m_attackInterval = 1.8f;
     float                m_attackTimer = 0.0f;
     float                m_shootDelay = 0.8f;       // 攻撃アニメ開始から発射までの時間（反動のピーク）

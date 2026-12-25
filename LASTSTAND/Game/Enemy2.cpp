@@ -40,6 +40,8 @@ bool Enemy2::Start()
     m_animationClips[enAnimationClip_Hit].Load("Assets/animData/drone_hit.tka");
     m_animationClips[enAnimationClip_Hit].SetLoopFlag(false);
 
+    // レイトレの対象にしない（ゲームを始めた直後に、前の位置に薄く残るのを防ぐ）
+    m_modelRender.SetRaytracingWorld(false);
     m_modelRender.Init("Assets/modelData/MilitaryDrone_TKM/MilitaryDrone.tkm",
         m_animationClips, enAnimationClip_Num, enModelUpAxisY);
     m_modelRender.SetScale(Vector3(m_modelScale, m_modelScale, m_modelScale));
@@ -220,6 +222,19 @@ void Enemy2::Update()
         {
             Shoot();
             m_hasShot = true;
+        }
+    }
+    else if (m_animationState == enAnimationState_WalkBack)
+    {
+        // 距離をとって下がりながら、一定の間隔で撃つ
+        m_attackTimer += deltaTime;
+        m_attackElapsed = 0.0f;
+        m_hasShot = false;
+
+        if (m_attackTimer >= m_attackInterval)
+        {
+            m_attackTimer = 0.0f;
+            Shoot();
         }
     }
     else

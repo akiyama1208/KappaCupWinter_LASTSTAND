@@ -25,6 +25,7 @@ namespace
 	bool g_isHealEffectFollowing = false;
 
 	// 回避（Aボタン／Jキー）
+	const float DODGE_END_GRACE = 0.25f;	// 回避が終わったあと、ダメージを受けない時間（秒）
 	const float DODGE_COOLDOWN = 0.4f;		// 回避が終わってから、次の回避ができるまでの時間（秒）
 	const float DODGE_STICK_MIN = 0.3f;		// これ以上スティックを倒していたら、その向きへ回避する
 	AnimationClip* g_clips = nullptr;		// 通常のアニメーション＋回避のアニメーション
@@ -249,6 +250,8 @@ Player::Player()
 	g_clips[RUN_FIRE_CLIP_BASE + enRunFireDir_Right].SetLoopFlag(true);
 
 	// 銃つきのスキンモデル（このモデルはY軸が上）
+	// レイトレの対象にしない（ゲームを始めた直後に、前の位置に薄く残るのを防ぐ）
+	m_modelRender.SetRaytracingWorld(false);
 	m_modelRender.Init("Assets/modelData/navy_player/navy_soldier_gun.tkm",
 		g_clips, TOTAL_CLIP_COUNT, enModelUpAxisY);
 	// 初期位置
@@ -773,6 +776,12 @@ void Player::Move()
 		{
 			g_isDodging = false;
 			g_dodgeCooldown = DODGE_COOLDOWN;
+
+			// 回避が終わった直後も、少しだけダメージを受けない（着地の少し後に当たるのを防ぐ）
+			if (m_invincibleTimer < DODGE_END_GRACE)
+			{
+				m_invincibleTimer = DODGE_END_GRACE;
+			}
 		}
 
 		if (characterController.IsOnGround())
@@ -795,7 +804,7 @@ void Player::Move()
 	m_isDash = false;
 
 	// ダッシュ（コントローラーBボタンまたは左Shiftキー）
-	if (g_pad[0]->IsPress(enButtonB) ||
+	if (g_pad[0]->IsPress(enButtonRB1) ||
 		(GetAsyncKeyState(VK_LSHIFT) & 0x8000))
 	{
 		speed = 800.0f;

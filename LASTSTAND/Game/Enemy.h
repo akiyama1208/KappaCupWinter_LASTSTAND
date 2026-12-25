@@ -67,6 +67,11 @@ protected:
     };
 
     AnimationClip m_animationClips[enAnimationClip_Num];
+    // 1体目は、後ろ歩きのクリップを足した一覧を使う（0〜4は共通、5が後ろ歩き）
+    static constexpr int ENEMY1_WALK_BACK_CLIP = enAnimationClip_Num;
+    AnimationClip m_enemy1Clips[enAnimationClip_Num + 1];
+    bool m_isWalkBack = false;            // 後ろへ下がっているか
+    bool m_isWalkBackPlaying = false;     // 後ろ歩きを再生中か
 
     // アニメーションの状態
     enum EnAnimationState
@@ -94,6 +99,7 @@ protected:
 
     Vector3 m_spawnPosition;
     ObstacleAvoider m_avoider;   // 障害物があったら横へよける
+    bool m_isPlayerInCover = false;   // プレイヤーが車やドラム缶のそばにいるか
     bool    m_hasSpawnPosition = false;
 
     Player* m_player = nullptr;

@@ -8,15 +8,19 @@
 #include "SoundId.h"
 #include "EffectId.h"
 #include "SceneSound.h"
+#include "JumpRangeMarker.h"
 
 namespace
 {
     constexpr float PLAYER_RADIUS = 40.0f;   // プレイヤーのカプセルの半径
     // ボスの爆発音を、爆発エフェクトから遅らせる時間（秒）
-    constexpr float BOSS_EXPLOSION_SOUND_DELAY = 0.4f;
+    constexpr float BOSS_EXPLOSION_SOUND_DELAY = 0.9f;
 
     // 地面からこれ以上高い場所には乗れない（地面の高さは 0）
     constexpr float CLIMB_LIMIT_HEIGHT = 60.0f;
+
+    // 範囲攻撃の着地のあと、近接攻撃を始めるまでの待ち時間（秒）
+    constexpr float SLAM_MELEE_WAIT = 1.5f;
 }
 
 bool Boss::Start()
@@ -63,6 +67,8 @@ bool Boss::Start()
     m_bossClips[enBossClip_Death].SetLoopFlag(false);
 
     // モデル（このモデルはY軸が上）
+    // レイトレの対象にしない（ゲームを始めた直後に、前の位置に薄く残るのを防ぐ）
+    m_modelRender.SetRaytracingWorld(false);
     m_modelRender.Init("Assets/modelData/boss/BossMech.tkm",
         m_bossClips, enBossClip_Num, enModelUpAxisY);
     m_modelRender.SetPosition(m_position);
@@ -377,6 +383,36 @@ void Boss::Move()
     {
         m_moveSpeed = Vector3(0.0f, 0.0f, 0.0f);
 
+        // 範囲攻撃：着地する場所を、地面に赤い輪で見せる
+        if (m_attackType == enAttack_Slam && m_attackElapsed < m_slamImpactTime)
+        {
+            Vector3 landing = m_position;
+            if (m_attackElapsed < m_slamTakeoffTime)
+            {
+                // 踏み切る前：いまのプレイヤーの位置を目指す（踏み切る瞬間に決まる）
+                Vector3 toPlayer = m_player->position - m_position;
+                toPlayer.y = 0.0f;
+                float jumpDistance = toPlayer.Length() - m_slamStopDistance;
+                if (jumpDistance < 0.0f) jumpDistance = 0.0f;
+                if (jumpDistance > m_slamMaxDistance) jumpDistance = m_slamMaxDistance;
+                if (toPlayer.Length() > 0.001f)
+                {
+                    toPlayer.Normalize();
+                    landing = m_position + toPlayer * jumpDistance;
+                }
+            }
+            else
+            {
+                // 飛んでいる間：着地までに進む分
+                landing = m_position + m_slamDirection * (m_slamSpeed * (m_slamImpactTime - m_attackElapsed));
+            }
+
+            // 着地に近づくほど濃くする
+            float strength = 0.35f + 0.65f * (m_attackElapsed / m_slamImpactTime);
+            if (strength > 1.0f) strength = 1.0f;
+            JumpRangeMarker::Show(landing, m_slamRadius, strength);
+        }
+
         if (m_attackType == enAttack_Slam &&
             m_attackElapsed >= m_slamTakeoffTime &&
             m_attackElapsed < m_slamImpactTime)
@@ -584,6 +620,9 @@ void Boss::UpdateAttack()
         {
             m_hasSlamHit = true;
             PlaySE(SoundId::JUMP_LANDING, SoundVolume::JUMP_LANDING);
+
+            // 着地の直後に、すぐ近接攻撃が当たらないよう、少し待つ
+            m_meleeTimer = -SLAM_MELEE_WAIT;
 
             Vector3 toPlayer = m_player->position - m_position;
             toPlayer.y = 0.0f;

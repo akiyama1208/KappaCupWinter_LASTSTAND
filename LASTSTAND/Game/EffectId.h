@@ -41,7 +41,7 @@ namespace EffectId
     const float BOSS_FLASH_TOTAL_TIME = 2.45f;
     const float BOSS_FLASH_MAX_ALPHA = 0.5f;    // 画面を白くする強さ（1.0 で真っ白）
     // ボスの体に固定した、エフェクトの位置（ボスから見て。ボスの向きで回る）
-    const float BOSS_DEATH_SHIFT = 200.0f;        // 前（ボスが向いている方）へ。マイナスなら後ろ
+    const float BOSS_DEATH_SHIFT = 0.0f;        // 前（ボスが向いている方）へ。マイナスなら後ろ
     const float BOSS_DEATH_SHIFT_SIDE = 0.0f;     // ボスの左へ。マイナスなら右
 }
 
